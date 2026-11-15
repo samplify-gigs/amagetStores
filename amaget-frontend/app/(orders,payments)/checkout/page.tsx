@@ -60,6 +60,7 @@ export default function CheckoutPage() {
     productData: [],
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
@@ -80,16 +81,20 @@ export default function CheckoutPage() {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            userId: userId,
             items: cart.map((item) => ({
               productId: Number(item.id),
               quantity: Number(item.quantity),
             })),
           }),
+          credentials: "include",
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          router.push("/login");
+          throw new Error(`HTTP ${res.status}`);
+        }
         const data = await res.json();
+        setLoading(false);
         setCartDetails({
           totalItemPrice: data.totalItemPrice ?? 0,
           productData: (data.productData ?? []).filter(Boolean),
@@ -152,6 +157,15 @@ export default function CheckoutPage() {
       setIsSubmitting(false);
     }
   };
+
+  if (loading) {
+    return (
+      <main className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center">
+        <span className="h-8 w-8 animate-spin rounded-full border-2 border-border/20 border-t-primary" />
+        <p className="text-sm text-foreground/45">Loading checkout…</p>
+      </main>
+    );
+  }
 
   return (
     <div className="flex flex-1 flex-col">

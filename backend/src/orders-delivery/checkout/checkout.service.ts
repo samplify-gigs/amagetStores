@@ -24,9 +24,12 @@ type InsertOrderProps = {
 export class CheckoutService {
   constructor(@Inject('PG_POOL') private readonly db: Pool) {}
 
-  async CheckoutDetails(body: CheckoutDto) {
+  async CheckoutDetails(body: CheckoutDto, userSub: string) {
     const client = await this.db.connect();
-    const { userId, name, email, phoneNo, orderNumber } = body;
+    const { name, email, phoneNo, orderNumber } = body;
+    const userId = userSub;
+
+    console.log('userId:', userId);
 
     // const orderNumber = Math.floor(1000 * Math.random() * 9000);
 
@@ -64,7 +67,6 @@ export class CheckoutService {
       }
 
       const products = getProductDetails.rows;
-      
 
       //insert into order table
 

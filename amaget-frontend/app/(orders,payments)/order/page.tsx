@@ -68,47 +68,47 @@ export default function DeliveryPaymentPage() {
 
   const userId = 12345;
 
-  // One fetch for everything the page needs, so loading/error cover both calls.
-  const fetchDeliveryItems = useCallback(async () => {
-    setStatus("loading");
-    try {
-      const [baseRes, feesRes, fetchPrice] = await Promise.all([
-        fetch(`${BaseUrl}/orders-delivery`),
-        fetch(`${BaseUrl}/orders/get-delivery-details-fee`),
-        fetch(`${BaseUrl}/orders/get-total-price`, {
-          method: "POST",
-          headers: {
-            "content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            userId: userId,
-          }),
-        }),
-      ]);
-      if (!baseRes.ok || !feesRes.ok || !fetchPrice.ok) {
-        throw new Error(
-          `Request failed with ${baseRes.ok ? feesRes.status : baseRes.status}`,
-        );
-      }
-
-      const base = await baseRes.json();
-      const fees: Area[] = await feesRes.json();
-      const price = await fetchPrice.json();
-
-      setState(base.state);
-      setLocation(base.location);
-      setTotalPrice(price[0].total_price);
-      setAreas(fees);
-      setStatus("success");
-    } catch (err) {
-      console.error("failed to fetch location, state , fees,prices:", err);
-      setStatus("error");
-    }
-  }, [BaseUrl]);
-
   useEffect(() => {
+    async function fetchDeliveryItems() {
+      try {
+        const [baseRes, feesRes, fetchPrice] = await Promise.all([
+          fetch(`${BaseUrl}/orders-delivery`),
+          fetch(`${BaseUrl}/orders/get-delivery-details-fee`),
+          fetch(`${BaseUrl}/orders/get-total-price`, {
+            method: "POST",
+            headers: {
+              "content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              userId: userId,
+            }),
+            credentials: "include",
+          }),
+        ]);
+        if (!baseRes.ok || !feesRes.ok || !fetchPrice.ok) {
+          router.push("/login");
+          throw new Error(
+            `Request failed with ${baseRes.ok ? feesRes.status : baseRes.status}`,
+          );
+        }
+
+        const base = await baseRes.json();
+        const fees: Area[] = await feesRes.json();
+        const price = await fetchPrice.json();
+
+        setState(base.state);
+        setLocation(base.location);
+        setTotalPrice(price[0].total_price);
+        setAreas(fees);
+        setStatus("success");
+      } catch (err) {
+        console.error("failed to fetch location, state , fees,prices:", err);
+        setStatus("error");
+      }
+    }
+
     fetchDeliveryItems();
-  }, [fetchDeliveryItems]);
+  }, [BaseUrl]);
 
   const locationsForState = locationItems.filter(
     (l) => String(l.state_id) === stateId,

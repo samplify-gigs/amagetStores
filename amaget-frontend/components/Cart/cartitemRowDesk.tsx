@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { IoTrashOutline } from "react-icons/io5";
 import { QuantityStepper } from "./quantityStepper";
+import { PriceFormatter } from "@/Helper-functions/price";
 
 interface CartItemRowProps {
   image: string;
@@ -52,7 +53,7 @@ export function CartItemRow({
       <div className="w-28 flex-shrink-0 text-right">
         <p className="text-sm font-semibold text-foreground">
           {currency}
-          {price.toLocaleString()}
+          {PriceFormatter(price)}
         </p>
         {originalPrice && (
           <p className="text-xs text-foreground/35 line-through">

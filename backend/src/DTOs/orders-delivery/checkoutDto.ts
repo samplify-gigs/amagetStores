@@ -1,23 +1,14 @@
 import {
   IsEmail,
-  IsInt,
   IsNotEmpty,
-  IsPositive,
   IsString,
   Length,
   Matches,
   MaxLength,
-  Min,
   MinLength,
 } from 'class-validator';
 
 export class CheckoutDto {
-  @IsInt()
-  @IsNotEmpty()
-  @IsPositive()
-  @Min(1000)
-  userId!: number;
-
   @IsString()
   @IsNotEmpty()
   @MinLength(2)

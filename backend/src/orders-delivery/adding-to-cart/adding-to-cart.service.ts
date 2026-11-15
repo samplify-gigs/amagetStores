@@ -24,14 +24,16 @@ type ProductDataProps = {
 export class CartValidationService {
   constructor(@Inject('PG_POOL') private readonly db: Pool) {}
 
-  async validateCartCreation(body: CreateCartDTO) {
+  async validateCartCreation(body: CreateCartDTO, userSub: string) {
     const client = await this.db.connect();
-    const { userId, items } = body;
-    console.log('get cart:', body);
+    const { items } = body;
+    const userId = userSub;
+
+    
 
     try {
       await client.query('BEGIN');
-      // first insert the userid into cart
+
       const { rows } = await client.query<CartIDProps>(
         ` INSERT INTO new_cart (user_id)
           VALUES ($1)

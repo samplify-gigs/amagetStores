@@ -7,8 +7,11 @@ import { CheckoutController } from './checkout/checkout.controller';
 import { CheckoutService } from './checkout/checkout.service';
 import { OrderController } from './orders/orders.controller';
 import { OrdersFeeService } from './orders/orders.service';
+import { AuthModule } from 'src/auth/auth-logic/auth.module';
 
 @Module({
+
+  imports: [AuthModule],
   controllers: [
     OrdersDeliveryController,
     CartValidationController,

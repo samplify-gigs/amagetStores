@@ -41,14 +41,16 @@ export function CartSummary({
 
   return (
     <div className="sticky top-24 rounded-2xl border border-border/15 bg-card p-6 ">
-      <h2 className="text-sm font-semibold text-foreground">Order Summary</h2>
+      <h2 className="text-sm font-semibold text-foreground mt-3">Order Summary</h2>
 
       <div className="mt-4 space-y-2.5 border-b border-border/15 pb-4 text-sm">
         <div className="flex justify-between text-foreground/60">
-          <span>Subtotal ({itemCount} items)</span>
+          <span>
+            Subtotal ({itemCount} item{itemCount !== 1 ? "s" : ""})
+          </span>
           <span className="text-foreground">
             {currency}
-            {subtotal.toLocaleString()}
+            {PriceFormatter(subtotal)}
           </span>
         </div>
         <div className="flex justify-between text-foreground/60">

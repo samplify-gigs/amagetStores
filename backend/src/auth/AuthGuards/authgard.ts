@@ -13,7 +13,7 @@ interface JwtPayload {
   email: string;
 }
 
-interface AuthenticatedRequest extends Request {
+export interface AuthenticatedRequest extends Request {
   user?: JwtPayload;
 }
 
@@ -22,9 +22,11 @@ export class JwtAuthGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    console.log('auth guard fack off');
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
     const token = request.cookies?.access_token;
+  
 
     if (!token) {
       throw new UnauthorizedException('Authentication required');

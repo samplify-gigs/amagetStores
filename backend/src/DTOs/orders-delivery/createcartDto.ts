@@ -3,7 +3,6 @@ import {
   IsInt,
   IsNotEmpty,
   IsPositive,
-  Min,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -21,12 +20,6 @@ class CartItemDTO {
 }
 
 export class CreateCartDTO {
-  @IsInt()
-  @IsNotEmpty()
-  @IsPositive()
-  @Min(1000)
-  userId!: number;
-
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CartItemDTO)

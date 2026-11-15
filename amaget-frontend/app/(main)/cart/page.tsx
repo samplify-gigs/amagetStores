@@ -19,21 +19,20 @@ export default function CartPage() {
     resetCart,
   } = useCart();
   const items = cart;
+  const totalQuantity = items.reduce(
+    (sum, i) => sum + Number(i.quantity ?? 0),
+    0,
+  );
+
   const subtotal = items.reduce(
     (sum, i) => sum + Number(i.price) * i.quantity,
     0,
   );
 
- 
-
   function gotoCheckout() {
     router.push("/checkout");
   }
 
- 
- 
-
- 
   // ---------- Loading ----------
   if (loading) {
     return (
@@ -84,15 +83,16 @@ export default function CartPage() {
       {/* Mobile (<640px) */}
 
       <div className="sm:hidden ">
+        {/**mobile header */}
         <div className="px-4 mt-4">
           <h1 className="text-lg font-semibold text-foreground">
             Cart{" "}
             <span className="font-normal text-foreground/45">
-              ({items.length})
+              ( {totalQuantity} {totalQuantity === 1 ? "item" : "items"} )
             </span>
           </h1>
         </div>
-
+        {/**product items */}
         <div className="mt-4 flex flex-col gap-3 px-4 mb-2">
           {items.map((item) => (
             <CartItemCard
@@ -105,6 +105,8 @@ export default function CartPage() {
           ))}
         </div>
       </div>
+      {/**mobile checkout button  */}
+
       <div className="sm:hidden">
         <CartSummary
           itemCount={items.length}
@@ -116,11 +118,11 @@ export default function CartPage() {
 
       {/* Desktop (640px+) */}
 
-      <div className="mx-auto hidden max-w-2xl px-6 sm:block  lg:max-w-5xl lg:px-8 xl:max-w-6xl">
+      <div className="mx-auto hidden max-w-2xl px-6 sm:block  lg:max-w-5xl lg:px-8 xl:max-w-6xl mt-4">
         <h1 className="text-2xl font-semibold text-foreground">
           Shopping Cart{" "}
           <span className="font-normal text-foreground/45">
-            ({items.length} items)
+            ( {totalQuantity} {totalQuantity === 1 ? "item" : "items"} )
           </span>
         </h1>
 
@@ -138,9 +140,9 @@ export default function CartPage() {
           </div>
 
           <CartSummary
-            itemCount={items.length}
+            itemCount={totalQuantity}
             subtotal={subtotal}
-            onCheckout={() => {}}
+            onCheckout={gotoCheckout}
             variant="card"
           />
         </div>
