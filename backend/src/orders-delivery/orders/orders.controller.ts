@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Req, UseGuards } from '@nestjs/common';
 import { OrdersFeeService } from './orders.service';
-import { createOrderUserid } from 'src/DTOs/orders-delivery/orderUserId';
-import { JwtAuthGuard } from 'src/auth/AuthGuards/authgard';
+import {
+  type AuthenticatedRequest,
+  JwtAuthGuard,
+} from 'src/auth/AuthGuards/authgard';
 
 @Controller('orders')
-@UseGuards(JwtAuthGuard)
 export class OrderController {
   constructor(private readonly getFullDeliveryItems: OrdersFeeService) {}
 
@@ -13,8 +14,11 @@ export class OrderController {
     return this.getFullDeliveryItems.getDeliveryFee();
   }
 
-  @Post('get-total-price')
-  getTotalPrice(@Body() body: createOrderUserid) {
-    return this.getFullDeliveryItems.getOrderDetailesUserid(body);
+  @Get('get-total-price')
+  @UseGuards(JwtAuthGuard)
+  getTotalPrice(@Req() req: AuthenticatedRequest) {
+    const userSub = req.user!.sub;
+    console.log('user for orders:', userSub);
+    return this.getFullDeliveryItems.getOrderDetailesUserid(userSub);
   }
 }

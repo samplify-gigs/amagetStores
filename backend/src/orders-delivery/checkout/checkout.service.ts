@@ -4,6 +4,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
+import { randomInt } from 'crypto';
 import { Pool } from 'pg';
 import { CheckoutDto } from 'src/DTOs/orders-delivery/checkoutDto';
 
@@ -26,12 +27,29 @@ export class CheckoutService {
 
   async CheckoutDetails(body: CheckoutDto, userSub: string) {
     const client = await this.db.connect();
-    const { name, email, phoneNo, orderNumber } = body;
+    const { name, email, phoneNo } = body;
     const userId = userSub;
 
-    console.log('userId:', userId);
+    function generateOrderNoSuffix(length = 8) {
+      const characters = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-    // const orderNumber = Math.floor(1000 * Math.random() * 9000);
+      return Array.from(
+        { length },
+        () => characters[randomInt(characters.length)],
+      ).join('');
+    }
+
+    const date = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Africa/Lagos',
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    })
+      .format(new Date())
+      .replace(/\//g, '');
+    const custNumber = Math.floor(1000 * Math.random() * 9000);
+
+    const orderNumber = `${date}-AMGCUS-${custNumber}-${generateOrderNoSuffix()}`;
 
     try {
       await client.query('BEGIN');
@@ -67,6 +85,7 @@ export class CheckoutService {
       }
 
       const products = getProductDetails.rows;
+      
 
       //insert into order table
 

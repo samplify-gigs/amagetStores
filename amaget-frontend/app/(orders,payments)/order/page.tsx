@@ -63,10 +63,8 @@ export default function DeliveryPaymentPage() {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId | null>(
     null,
   );
-  const { cart } = useCart();
-  const BaseUrl = process.env.NEXT_PUBLIC_BASEURL;
 
-  const userId = 12345;
+  const BaseUrl = process.env.NEXT_PUBLIC_BASEURL;
 
   useEffect(() => {
     async function fetchDeliveryItems() {
@@ -75,18 +73,21 @@ export default function DeliveryPaymentPage() {
           fetch(`${BaseUrl}/orders-delivery`),
           fetch(`${BaseUrl}/orders/get-delivery-details-fee`),
           fetch(`${BaseUrl}/orders/get-total-price`, {
-            method: "POST",
-            headers: {
-              "content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              userId: userId,
-            }),
             credentials: "include",
           }),
         ]);
-        if (!baseRes.ok || !feesRes.ok || !fetchPrice.ok) {
+
+        console.log("errors", {
+          baseRes,
+          feesRes,
+          fetchPrice,
+        });
+
+        if (fetchPrice.status === 401) {
           router.push("/login");
+        }
+
+        if (!baseRes.ok || !feesRes.ok || !fetchPrice.ok) {
           throw new Error(
             `Request failed with ${baseRes.ok ? feesRes.status : baseRes.status}`,
           );
@@ -176,7 +177,7 @@ export default function DeliveryPaymentPage() {
       paymentMethod,
       total,
     });
-    router.push("/payment-verification");
+    
   };
 
   const stepsComplete = [

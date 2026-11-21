@@ -10,6 +10,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ProductsModule } from './products/products.module';
 import { OrdersDeliveryModule } from './orders-delivery/orders-delivery.module';
 import { AuthModule } from './auth/auth-logic/auth.module';
+import { PaymentModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { AuthModule } from './auth/auth-logic/auth.module';
     ProductsModule,
     OrdersDeliveryModule,
     AuthModule,
+    PaymentModule,
   ],
   controllers: [AppController],
   providers: [AppService],

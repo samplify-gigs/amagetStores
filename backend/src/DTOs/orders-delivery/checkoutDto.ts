@@ -29,8 +29,4 @@ export class CheckoutDto {
     message: 'Enter a valid Nigerian phone number',
   })
   phoneNo!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  orderNumber!: string;
 }

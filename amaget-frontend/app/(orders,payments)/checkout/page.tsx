@@ -50,8 +50,6 @@ const initialDetails: ShippingDetails = {
   notes: "",
 };
 
-const DELIVERY_FEE = 3.5;
-
 export default function CheckoutPage() {
   const { cart } = useCart();
   const [details, setDetails] = useState<ShippingDetails>(initialDetails);
@@ -65,9 +63,6 @@ export default function CheckoutPage() {
   const router = useRouter();
 
   const urlHome = process.env.NEXT_PUBLIC_BASEURL;
-
-  const userId = 12345;
-  const orderNo = "12345";
 
   useEffect(() => {
     if (!cart.length) return;
@@ -90,8 +85,11 @@ export default function CheckoutPage() {
           signal: controller.signal,
         });
         if (!res.ok) {
-          router.push("/login");
           throw new Error(`HTTP ${res.status}`);
+        }
+
+        if (res.status === 401) {
+          router.push("/login");
         }
         const data = await res.json();
         setLoading(false);
@@ -130,16 +128,18 @@ export default function CheckoutPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          userId,
           name: details.fullName,
           email: details.email,
           phoneNo: details.phone,
-          orderNumber: orderNo,
         }),
+        credentials: "include",
       });
 
       const data = await res.json();
 
+      if (res.status === 401) {
+        router.push("/login");
+      }
       if (!res.ok) {
         throw new Error(data?.message ?? `HTTP ${res.status}`);
       }

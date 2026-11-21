@@ -4,7 +4,6 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Pool } from 'pg';
-import { createOrderUserid } from 'src/DTOs/orders-delivery/orderUserId';
 
 export interface DeliveryOption {
   id: number;
@@ -51,8 +50,8 @@ export class OrdersFeeService {
     }
   }
 
-  async getOrderDetailesUserid(body: createOrderUserid) {
-    const { userId } = body;
+  async getOrderDetailesUserid(userSub: string) {
+    const userId = userSub;
 
     try {
       const fetchTotalPrice = await this.db.query<PriceProps>(
@@ -66,7 +65,7 @@ export class OrdersFeeService {
         [userId],
       );
 
-      const totalPrice = fetchTotalPrice.rows
+      const totalPrice = fetchTotalPrice.rows;
 
       return totalPrice;
     } catch (err) {
