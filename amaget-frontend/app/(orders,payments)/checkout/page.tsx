@@ -84,13 +84,14 @@ export default function CheckoutPage() {
           credentials: "include",
           signal: controller.signal,
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
 
         if (res.status === 401) {
           router.push("/login");
         }
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
         const data = await res.json();
         setLoading(false);
         setCartDetails({

@@ -172,12 +172,14 @@ export default function DeliveryPaymentPage() {
     if (!canContinue) return;
     // TODO: PATCH the order here with { locationId, deliveryMethod, paymentMethod }
     console.log("continue to payment verification", {
-      location: selectedLocation,
-      delivery: selectedDelivery,
+      delivery_Fee: selectedDelivery.fee,
+      delivery_Label: selectedDelivery.label,
+      delievery_Address: selectedLocation.address,
+      location_Id: selectedLocation.id,
+      state_Id: selectedLocation.state_id,
       paymentMethod,
       total,
     });
-    
   };
 
   const stepsComplete = [

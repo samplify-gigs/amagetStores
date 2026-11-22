@@ -37,7 +37,7 @@ interface orderItems extends orderResultProps {
 
 interface PaymentItems {
   id: number;
-  order_nunmber: string;
+  order_number: string;
   payment_reference: string;
   amount: number;
   currency: string;
@@ -150,7 +150,7 @@ export class PaymentService {
       const subtotal = preSubtotal * 1400;
 
       // 4. Calculate total
-      const deliveryFee = Number(dto.delivery.fee);
+      const deliveryFee = Number(dto.delivery_Fee);
       const totalAmount = subtotal + deliveryFee;
 
       // 6. Insert order
@@ -169,14 +169,14 @@ export class PaymentService {
       $1,$2,$3,$4,$5,$6,$7,$8
       `,
         [
-          dto.delivery.location.id,
-          String(dto.delivery.location.state_id),
+          dto.location_Id,
+          String(dto.state_Id),
           dto.paymentMethod,
-          dto.delivery.location.address,
+          dto.delievery_Address,
           subtotal,
           deliveryFee,
           totalAmount,
-          dto.delivery.label,
+          dto.delivery_Label,
         ],
       );
 

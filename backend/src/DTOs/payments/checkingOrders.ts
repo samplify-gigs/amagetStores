@@ -1,61 +1,60 @@
+import { Transform, Type } from 'class-transformer';
 import {
-  IsString,
-  IsNumber,
   IsNotEmpty,
+  IsNumber,
+  IsPositive,
+  IsString,
+  Max,
+  MaxLength,
   Min,
-  ValidateNested,
-  IsInt,
 } from 'class-validator';
 
-import { Type } from 'class-transformer';
-
-class DeliveryLocationDto {
-  @IsString()
-  @IsNotEmpty()
-  address!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  id!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  name!: string;
-
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  state_id!: number;
-}
-
-class DeliveryDto {
-  @IsString()
-  @IsNotEmpty()
-  description!: string;
-
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  fee!: number;
-
-  @IsString()
-  @IsNotEmpty()
-  id!: string;
-
-  @IsString()
-  @IsNotEmpty()
-  label!: string;
-
-  @ValidateNested()
-  @Type(() => DeliveryLocationDto)
-  location!: DeliveryLocationDto;
-}
+const trim = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 
 export class CreateOrderDto {
-  @ValidateNested()
-  @Type(() => DeliveryDto)
-  delivery!: DeliveryDto;
+  @Type(() => Number)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'delivery_Fee must be a valid amount' },
+  )
+  @Min(0, { message: 'delivery_Fee cannot be negative' })
+  delivery_Fee: number;
 
+  @Transform(trim)
   @IsString()
+  @IsNotEmpty({ message: 'delivery_Label is required' })
+  @MaxLength(100)
+  delivery_Label: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'delievery_Address is required' })
+  @MaxLength(255)
+  delievery_Address!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'location_Id is required' })
+  location_Id!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'state_Id is required' })
+  state_Id!: string;
+
+  @Transform(trim)
+  @IsString()
+  @IsNotEmpty({ message: 'paymentMethod is required' })
+  @MaxLength(50)
   paymentMethod!: string;
+
+  @Type(() => Number)
+  @IsNumber(
+    { maxDecimalPlaces: 2 },
+    { message: 'total must be a valid amount' },
+  )
+  @IsPositive({ message: 'total must be greater than 0' })
+  @Max(100_000_000)
+  total!: number;
 }
