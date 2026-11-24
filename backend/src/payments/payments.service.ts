@@ -14,6 +14,24 @@ interface CartId {
   id: number;
 }
 
+export type OrderStatus = 'pending' | 'paid' | 'cancelled' | 'failed';
+
+export interface OrderRow {
+  id: string; // uuid (use number if it's SERIAL)
+  user_id: string;
+  delivery_location_id: string;
+  state_id: string; // you were passing String(dto.state_Id)
+  payment_method: string;
+  delivery_address: string;
+  subtotal: string; // see note below
+  delivery_fee: string;
+  total_amount: string;
+  delivery_type: string;
+  status: OrderStatus;
+  created_at: Date;
+  updated_at: Date;
+}
+
 interface ItemsResultProps {
   product_id: number;
   quantity: number;
@@ -99,6 +117,7 @@ export class PaymentService {
   //fetch orderItems to be paid for
   async createOrder(userId: string, dto: CreateOrderDto) {
     const client = await this.db.connect();
+    console.log('dto:', dto);
     try {
       await client.query('BEGIN');
 
@@ -121,17 +140,14 @@ export class PaymentService {
 
       // 2. Retrieve cart items and actual product details
       const itemsResult = await client.query<ItemsResultProps>(
-        `
-      SELECT
-        ci.product_id,
-        ci.quantity,
-        p.name AS product_name,
-        p.price AS unit_price
-      FROM new_cart_items ci
-      INNER JOIN new_products p
-        ON p.legacy_product_id = ci.product_id
-      WHERE ci.new_cart_id = $1
-      `,
+        `SELECT
+         ci.product_id,
+         ci.quantity,
+         p.name  AS product_name,
+         p.price AS unit_price
+       FROM new_cart_items ci
+       LEFT JOIN new_products p ON p.legacy_product_id = ci.product_id
+       WHERE ci.new_cart_id = $1`,
         [cart.id],
       );
 
@@ -154,23 +170,19 @@ export class PaymentService {
       const totalAmount = subtotal + deliveryFee;
 
       // 6. Insert order
-      const orderResult = await client.query(
-        `
-      INSERT INTO new_order (
-        delivery_location_id,
-        state_id,
-        payment_method,
-        delivery_address,
-        subtotal,
-        delivery_fee,
-        total_amount,
-        delivery_type
-      )
-      $1,$2,$3,$4,$5,$6,$7,$8
-      `,
+      // 5. Insert order (with user_id, status, and RETURNING)
+      const orderResult = await client.query<OrderRow>(
+        `INSERT INTO new_order (
+         user_id, delivery_location_id, state_id, payment_method,
+         delivery_address, subtotal, delivery_fee, total_amount,
+         delivery_type, status
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending')
+       RETURNING *`,
         [
+          userId,
           dto.location_Id,
-          String(dto.state_Id),
+          dto.state_Id,
           dto.paymentMethod,
           dto.delievery_Address,
           subtotal,
@@ -179,19 +191,29 @@ export class PaymentService {
           dto.delivery_Label,
         ],
       );
-
       const order = orderResult.rows[0];
+      if (!order)
+        throw new InternalServerErrorException('Failed to create order');
 
-      if (!order) {
-        throw new NotFoundException('failed update order');
-      }
+      // 6. Snapshot the line items (price at time of purchase)
+      await client.query(
+        `INSERT INTO new_order_items (order_id, product_id, product_name, quantity, unit_price)
+       SELECT $1, ci.product_id, p.name, ci.quantity, p.price
+       FROM new_cart_items ci
+       JOIN new_products p ON p.legacy_product_id = ci.product_id
+       WHERE ci.new_cart_id = $2`,
+        [order.id, cart.id],
+      );
+
+      // 7. Close the cart
+      await client.query(
+        `UPDATE new_cart SET cart_status = 'ordered' WHERE id = $1`,
+        [cart.id],
+      );
 
       await client.query('COMMIT');
 
-      return {
-        message: 'Order created successfully',
-        order,
-      };
+      return { message: 'Order created successfully', order };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;

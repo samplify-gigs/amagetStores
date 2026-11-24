@@ -85,7 +85,6 @@ export class CheckoutService {
       }
 
       const products = getProductDetails.rows;
-      
 
       //insert into order table
 
@@ -97,38 +96,11 @@ export class CheckoutService {
         [orderNumber, userId, name, email, phoneNo],
       );
 
-      const orderId = insertToOrder.rows[0].id;
-
       // confirming it was really sent to order
       if (insertToOrder.rowCount === 0) {
         throw new InternalServerErrorException(
           'failed to insert user into order',
         );
-      }
-
-      //insert into order items
-      for (const productItems of products) {
-        const insertOrderItems = await client.query(
-          `
-          insert into new_order_items (order_id,product_id,product_name,quantity,unit_price)
-          values($1,$2,$3,$4,$5)
-
-          `,
-          [
-            orderId,
-            productItems.product_id,
-            productItems.name,
-            productItems.quantity,
-            productItems.price,
-          ],
-        );
-
-        // confirming it was really sent to order
-        if (insertOrderItems.rowCount === 0) {
-          throw new InternalServerErrorException(
-            'failed to insert user into order items',
-          );
-        }
       }
 
       await client.query('COMMIT');

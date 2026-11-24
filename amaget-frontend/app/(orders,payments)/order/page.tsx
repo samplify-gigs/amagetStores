@@ -136,7 +136,8 @@ export default function DeliveryPaymentPage() {
     [],
   );
   const deliveryFee = selectedDelivery?.fee ?? 0;
-  const total = totalPrice + deliveryFee;
+  const totalPriceForOrder = totalPrice + deliveryFee;
+  const total = Math.round(totalPriceForOrder * 1400);
 
   const canContinue =
     !!selectedLocation &&
@@ -168,18 +169,57 @@ export default function DeliveryPaymentPage() {
     setPaymentMethod(null);
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (!canContinue) return;
-    // TODO: PATCH the order here with { locationId, deliveryMethod, paymentMethod }
-    console.log("continue to payment verification", {
-      delivery_Fee: selectedDelivery.fee,
-      delivery_Label: selectedDelivery.label,
-      delievery_Address: selectedLocation.address,
-      location_Id: selectedLocation.id,
-      state_Id: selectedLocation.state_id,
-      paymentMethod,
-      total,
-    });
+
+    try {
+      const [orderFinalize, paymentInit] = await Promise.all([
+        fetch(`${BaseUrl}/payments/finalize-order`, {
+          method: "POST",
+          headers: {
+            "content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            delivery_Fee: selectedDelivery.fee,
+            delivery_Label: selectedDelivery.label,
+            delievery_Address: selectedLocation.address,
+            location_Id: selectedLocation.id,
+            state_Id: selectedLocation.state_id,
+            paymentMethod,
+            total,
+          }),
+          credentials: "include",
+        }),
+        fetch(`${BaseUrl}/payments/initialize_payment`, {
+          credentials: "include",
+        }),
+      ]);
+
+      {
+        /*if (!orderFinalize.ok || !paymentInit.ok) {
+        throw new Error(
+          `Request failed with ${orderFinalize.ok ? paymentInit.status : orderFinalize.status}`,
+        );
+      }*/
+      }
+
+      const orderRes = await orderFinalize.json();
+      const paymentRes = await paymentInit.json();
+      console.log("waht we are sending:", {
+        delivery_Fee: selectedDelivery.fee,
+        delivery_Label: selectedDelivery.label,
+        delievery_Address: selectedLocation.address,
+        location_Id: selectedLocation.id,
+        state_Id: selectedLocation.state_id,
+        paymentMethod,
+        total,
+      });
+
+      console.log("order response:", orderRes);
+      console.log("failed to place order:", paymentRes);
+    } catch (err) {
+      console.log("failed to place order:", err);
+    }
   };
 
   const stepsComplete = [

@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Get,
+  Post,
   Req,
   UseGuards,
   ValidationPipe,
@@ -17,6 +19,13 @@ import {
 export class PaymentController {
   constructor(private readonly paymentService: PaymentService) {}
 
+  @Get('initialize_payment')
+  createPayment(@Req() req: AuthenticatedRequest) {
+    const userId = req.user!.sub;
+    return this.paymentService.initializeTransaction(userId);
+  }
+
+  @Post('finalize-order')
   createOrder(
     @Body(new ValidationPipe()) dto: CreateOrderDto,
     @Req() req: AuthenticatedRequest,

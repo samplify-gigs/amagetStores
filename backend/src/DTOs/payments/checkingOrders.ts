@@ -19,13 +19,13 @@ export class CreateOrderDto {
     { message: 'delivery_Fee must be a valid amount' },
   )
   @Min(0, { message: 'delivery_Fee cannot be negative' })
-  delivery_Fee: number;
+  delivery_Fee!: number;
 
   @Transform(trim)
   @IsString()
   @IsNotEmpty({ message: 'delivery_Label is required' })
   @MaxLength(100)
-  delivery_Label: string;
+  delivery_Label!: string;
 
   @Transform(trim)
   @IsString()
@@ -38,10 +38,9 @@ export class CreateOrderDto {
   @IsNotEmpty({ message: 'location_Id is required' })
   location_Id!: string;
 
-  @Transform(trim)
-  @IsString()
+  @IsPositive({ message: 'total must be greater than 0' })
   @IsNotEmpty({ message: 'state_Id is required' })
-  state_Id!: string;
+  state_Id!: number;
 
   @Transform(trim)
   @IsString()
