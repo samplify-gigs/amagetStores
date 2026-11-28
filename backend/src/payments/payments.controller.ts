@@ -22,7 +22,7 @@ export class PaymentController {
   @Get('initialize_payment')
   createPayment(@Req() req: AuthenticatedRequest) {
     const userId = req.user!.sub;
-    return this.paymentService.initializeTransaction(userId);
+    return this.paymentService.initTransaction(userId);
   }
 
   @Post('finalize-order')

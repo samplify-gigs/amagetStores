@@ -77,12 +77,6 @@ export default function DeliveryPaymentPage() {
           }),
         ]);
 
-        console.log("errors", {
-          baseRes,
-          feesRes,
-          fetchPrice,
-        });
-
         if (fetchPrice.status === 401) {
           router.push("/login");
         }
@@ -206,15 +200,6 @@ export default function DeliveryPaymentPage() {
 
       const orderRes = await orderFinalize.json();
       const paymentRes = await paymentInit.json();
-      console.log("waht we are sending:", {
-        delivery_Fee: selectedDelivery.fee,
-        delivery_Label: selectedDelivery.label,
-        delievery_Address: selectedLocation.address,
-        location_Id: selectedLocation.id,
-        state_Id: selectedLocation.state_id,
-        paymentMethod,
-        total,
-      });
 
       console.log("order response:", orderRes);
       console.log("failed to place order:", paymentRes);
