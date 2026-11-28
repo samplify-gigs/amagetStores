@@ -96,10 +96,11 @@ export default function DeliveryPaymentPage() {
         const base = await baseRes.json();
         const fees: Area[] = await feesRes.json();
         const price = await fetchPrice.json();
+        console.log("pirce is :", price);
 
         setState(base.state);
         setLocation(base.location);
-        setTotalPrice(price[0].total_price);
+        setTotalPrice(price);
         setAreas(fees);
         setStatus("success");
       } catch (err) {
@@ -136,8 +137,8 @@ export default function DeliveryPaymentPage() {
     [],
   );
   const deliveryFee = selectedDelivery?.fee ?? 0;
-  const totalPriceForOrder = totalPrice + deliveryFee;
-  const total = Math.round(totalPriceForOrder * 1400);
+  const priceInNaira = Math.round(totalPrice * 1400);
+  const total = priceInNaira + deliveryFee;
 
   const canContinue =
     !!selectedLocation &&

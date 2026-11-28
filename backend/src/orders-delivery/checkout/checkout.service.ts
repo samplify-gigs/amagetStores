@@ -56,28 +56,29 @@ export class CheckoutService {
       // fetch product details from new_products table for validation
       const getProductDetails = await client.query<ProductProps>(
         `
-      SELECT
-        c.id AS "cartId",
-        ci.product_id,
-        ci.quantity,
-        p.name,
-        p.price,
-        i.url
-    FROM new_cart c
-    JOIN new_cart_items ci
-        ON ci.new_cart_id = c.id
-    JOIN new_products p
-        ON p.legacy_product_id = ci.product_id
-    LEFT JOIN LATERAL (
-        SELECT url
-        FROM new_images
-        WHERE product_id = p.id
-        ORDER BY id ASC
-        LIMIT 1
-    ) i ON TRUE
-    WHERE c.user_id = $1;
-          
-          `,
+              SELECT
+                c.id AS "cartId",
+                ci.product_id,
+                ci.quantity,
+                p.name,
+                p.price,
+                i.url
+                FROM new_cart c
+                JOIN new_cart_items ci
+                ON ci.new_cart_id = c.id
+            JOIN new_products p
+                ON p.legacy_product_id = ci.product_id
+            LEFT JOIN LATERAL (
+                SELECT url
+                FROM new_images
+                WHERE product_id = p.id
+                ORDER BY id ASC
+                LIMIT 1
+            ) i ON TRUE
+            WHERE c.user_id = $1
+            AND c.cart_status = 'active';
+                  
+                  `,
         [userId],
       );
       if (getProductDetails.rowCount === 0) {
@@ -90,8 +91,23 @@ export class CheckoutService {
 
       const insertToOrder = await client.query<InsertOrderProps>(
         `
-        insert into new_order(order_number, user_id,customer_name, customer_email, customer_phone)
-        values($1,$2,$3,$4,$5) returning id
+          INSERT INTO new_order (
+            order_number,
+            user_id,
+            customer_name,
+            customer_email,
+            customer_phone
+          )
+          VALUES ($1, $2, $3, $4, $5)
+
+          ON CONFLICT (user_id) WHERE status = 'pending'
+          DO UPDATE SET
+            customer_name = EXCLUDED.customer_name,
+            customer_email = EXCLUDED.customer_email,
+            customer_phone = EXCLUDED.customer_phone,
+            updated_at = NOW()
+
+          RETURNING id
         `,
         [orderNumber, userId, name, email, phoneNo],
       );
@@ -100,6 +116,47 @@ export class CheckoutService {
       if (insertToOrder.rowCount === 0) {
         throw new InternalServerErrorException(
           'failed to insert user into order',
+        );
+      }
+
+      const orderId = insertToOrder.rows[0].id;
+
+      const incomingProductIds = products.map((product) => product.product_id);
+
+      await client.query(
+        `
+          DELETE FROM new_order_items
+          WHERE order_id = $1
+          AND NOT (product_id = ANY($2::bigint[]))
+  `,
+        [orderId, incomingProductIds],
+      );
+
+      for (const product of products) {
+        await client.query(
+          `
+      INSERT INTO new_order_items (
+        order_id,
+        product_id,
+        product_name,
+        quantity,
+        unit_price
+      )
+      VALUES ($1, $2, $3, $4, $5)
+
+      ON CONFLICT (order_id, product_id)
+      DO UPDATE SET
+        product_name = EXCLUDED.product_name,
+        quantity = EXCLUDED.quantity,
+        unit_price = EXCLUDED.unit_price
+    `,
+          [
+            orderId,
+            product.product_id,
+            product.name,
+            product.quantity,
+            product.price,
+          ],
         );
       }
 

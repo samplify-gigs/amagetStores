@@ -171,16 +171,25 @@ export class PaymentService {
 
       // 6. Insert order
       // 5. Insert order (with user_id, status, and RETURNING)
+
       const orderResult = await client.query<OrderRow>(
-        `INSERT INTO new_order (
-         user_id, delivery_location_id, state_id, payment_method,
-         delivery_address, subtotal, delivery_fee, total_amount,
-         delivery_type, status
-       )
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'pending')
-       RETURNING *`,
+        `
+        UPDATE new_order
+        SET
+          delivery_location_id = $1,
+          state_id = $2,
+          payment_method = $3,
+          delivery_address = $4,
+          subtotal = $5,
+          delivery_fee = $6,
+          total_amount = $7,
+          delivery_type = $8,
+          updated_at = NOW()
+        WHERE user_id = $9
+          AND payment_status = 'unpaid'
+        RETURNING *
+  `,
         [
-          userId,
           dto.location_Id,
           dto.state_Id,
           dto.paymentMethod,
@@ -189,8 +198,14 @@ export class PaymentService {
           deliveryFee,
           totalAmount,
           dto.delivery_Label,
+          userId,
         ],
       );
+
+      if (orderResult.rowCount === 0) {
+        throw new NotFoundException('No unpaid order found for this user');
+      }
+
       const order = orderResult.rows[0];
       if (!order)
         throw new InternalServerErrorException('Failed to create order');
@@ -207,7 +222,7 @@ export class PaymentService {
 
       // 7. Close the cart
       await client.query(
-        `UPDATE new_cart SET cart_status = 'ordered' WHERE id = $1`,
+        `UPDATE new_cart SET cart_status = 'converted' WHERE id = $1`,
         [cart.id],
       );
 
@@ -231,6 +246,7 @@ export class PaymentService {
 
     try {
       // Find the unpaid order.
+      console.log('initializing payment');
       const initialOrder = await client.query<orderResultProps>(
         `
         SELECT
@@ -346,6 +362,7 @@ export class PaymentService {
         );
 
         payment = insertResult.rows[0];
+        console.log('New payment inserted:', payment);
       }
 
       await client.query('COMMIT');

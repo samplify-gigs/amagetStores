@@ -23,6 +23,14 @@ export interface PriceProps {
   total_price: number;
 }
 
+export interface OrderSummary {
+  order_id: number;
+  order_number: string;
+  subtotal: number;
+  delivery_fee: number;
+  total_amount: number;
+}
+
 @Injectable()
 export class OrdersFeeService {
   constructor(@Inject('PG_POOL') private readonly db: Pool) {}
@@ -51,26 +59,48 @@ export class OrdersFeeService {
   }
 
   async getOrderDetailesUserid(userSub: string) {
-    const userId = userSub;
-
     try {
-      const fetchTotalPrice = await this.db.query<PriceProps>(
+      const result = await this.db.query<OrderSummary>(
         `
-        select sum(noi.unit_price) as total_price
-        from new_order no
-        join new_order_items noi on no.id = noi.order_id
-        where user_id = $1
-        ;
-        `,
-        [userId],
+        SELECT
+          no.id AS order_id,
+          no.order_number,
+          COALESCE(
+            SUM(noi.quantity * noi.unit_price),
+            0
+          ) AS subtotal,
+          no.delivery_fee,
+          no.total_amount
+        FROM new_order no
+        LEFT JOIN new_order_items noi
+          ON noi.order_id = no.id
+        WHERE no.user_id = $1
+          AND no.status = 'pending'
+        GROUP BY
+          no.id,
+          no.order_number,
+          no.delivery_fee,
+          no.total_amount
+        ORDER BY no.created_at DESC
+        LIMIT 1;
+      `,
+        [userSub],
       );
 
-      const totalPrice = fetchTotalPrice.rows;
+      if (result.rowCount === 0) {
+        return null;
+      }
 
-      return totalPrice;
+      const order = result.rows[0];
+      const total_price = Number(order.subtotal);
+
+      return total_price ;
     } catch (err) {
-      console.error('failed to fetch order userId:', err);
-      throw new InternalServerErrorException(err);
+      console.error('Failed to fetch order details:', err);
+
+      throw new InternalServerErrorException(
+        'Could not retrieve order details',
+      );
     }
   }
 }

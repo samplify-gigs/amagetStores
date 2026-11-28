@@ -24,7 +24,7 @@ export function MobileTotalBar({
               : "Total"}
           </p>
           <p className="text-base font-semibold text-foreground">
-            ₦{PriceFormatter(total)}
+            ₦{total.toLocaleString()}
           </p>
         </div>
         <button
