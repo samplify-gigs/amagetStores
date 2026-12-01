@@ -33,4 +33,15 @@ export class PaymentController {
     const userId = req.user!.sub;
     return this.paymentService.createOrder(userId, dto);
   }
+
+  @Post('verify-payment')
+  paymentVerify(
+    @Body() Body: { reference: string },
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const userId = req.user!.sub;
+    const { reference } = Body;
+
+    return this.paymentService.verifyPayment(reference, userId);
+  }
 }

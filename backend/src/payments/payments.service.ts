@@ -49,7 +49,7 @@ type orderResultProps = {
 };
 
 type payment_Staus = 'unpaid' | 'paid';
-type StatusProps = 'initializing' | 'pending' | 'unknown';
+type StatusProps = 'initializing' | 'pending' | 'unknown' | 'success';
 interface orderItems extends orderResultProps {
   payment_status: payment_Staus;
 }
@@ -178,7 +178,7 @@ export class PaymentService {
       const totalAmount = subtotal + deliveryFee;
 
       // 6. Insert order
-      // 5. Insert order (with user_id, status, and RETURNING)
+      // 5. Insert order (with user_id, status and RETURNING)
 
       const orderResult = await client.query<OrderRow>(
         `
@@ -229,130 +229,94 @@ export class PaymentService {
     }
   }
 
-  //initialize payment
+  // Initialize payment
   async initTransaction(userId: string) {
     const client = await this.db.connect();
 
-    let orderNumber: string | null = null;
-    let lockAcquired = false;
     let transactionStarted = false;
-    let isNewPayment = false;
 
     try {
-      // 1. Find the customer's pending, unpaid order.
-      const initialOrder = await client.query<orderResultProps>(
+      // 1. Start database transaction
+      await client.query('BEGIN');
+      transactionStarted = true;
+
+      // 2. Find and lock the customer's pending, unpaid order
+      const orderResult = await client.query<orderItems>(
         `
-        SELECT
-          id,
-          order_number,
-          customer_name,
-          customer_email,
-          total_amount
-        FROM new_order
-        WHERE user_id = $1
-          AND status = 'pending'
-          AND payment_status = 'unpaid'
-        ORDER BY created_at DESC
-        LIMIT 1
+      SELECT
+        id,
+        order_number,
+        customer_name,
+        customer_email,
+        total_amount
+      FROM new_order
+      WHERE user_id = $1
+        AND status = 'pending'
+        AND payment_status = 'unpaid'
+      ORDER BY created_at DESC
+      LIMIT 1
+      FOR UPDATE
       `,
         [userId],
       );
 
-      if (initialOrder.rows.length === 0) {
-        throw new NotFoundException('No pending unpaid order found');
-      }
-
-      orderNumber = initialOrder.rows[0].order_number;
-
-      // 2. Acquire advisory lock for this order.
-      await client.query(
-        `
-        SELECT pg_advisory_lock(
-          hashtextextended($1, 74123)
-        )
-      `,
-        [orderNumber],
-      );
-
-      lockAcquired = true;
-
-      // 3. Start transaction.
-      await client.query('BEGIN');
-      transactionStarted = true;
-
-      // 4. Recheck and lock the order.
-      const orderResult = await client.query<orderItems>(
-        `
-        SELECT
-          id,
-          order_number,
-          customer_name,
-          customer_email,
-          total_amount,
-          payment_status
-        FROM new_order
-        WHERE order_number = $1
-          AND user_id = $2
-          AND status = 'pending'
-          AND payment_status = 'unpaid'
-        FOR UPDATE
-      `,
-        [orderNumber, userId],
-      );
-
       if (orderResult.rows.length === 0) {
-        throw new NotFoundException('Pending unpaid order not found');
+        throw new NotFoundException('No pending unpaid order found');
       }
 
       const order = orderResult.rows[0];
 
-      // 5. Validate order amount.
+      // 3. Validate order amount
       const amountInNaira = Number(order.total_amount);
 
       if (!Number.isFinite(amountInNaira) || amountInNaira <= 0) {
         throw new ConflictException('Invalid order amount');
       }
 
-      // 6. Find an existing active payment attempt.
+      // 4. Check for an existing active payment attempt
       const paymentResult = await client.query<PaymentItems>(
         `
-        SELECT
-          id,
-          order_number,
-          payment_reference,
-          amount,
-          currency,
-          status,
-          authorization_url,
-          created_at
-        FROM new_payments
-        WHERE order_number = $1
-          AND status IN ('initializing', 'pending', 'unknown')
-        ORDER BY created_at DESC
-        LIMIT 1
-        FOR UPDATE
+      SELECT
+        id,
+        order_number,
+        payment_reference,
+        amount,
+        currency,
+        status,
+        authorization_url,
+        created_at
+      FROM new_payments
+      WHERE order_number = $1
+        AND status IN ('initializing', 'pending', 'unknown')
+      ORDER BY created_at DESC
+      LIMIT 1
+      FOR UPDATE
       `,
         [order.order_number],
       );
 
-      let payment = paymentResult.rows[0];
+      let payment: PaymentItems;
+      let isNewPayment = false;
 
-      // 7. Create a payment record if one doesn't exist.
-      if (!payment) {
+      if (paymentResult.rows.length > 0) {
+        // An active payment already exists
+        payment = paymentResult.rows[0];
+      } else {
+        // 5. Create a new payment attempt
         const reference = `AMG-${randomUUID()}`;
 
         const insertResult = await client.query<PaymentItems>(
           `
-          INSERT INTO new_payments (
-            order_number,
-            payment_reference,
-            payment_gateway,
-            amount,
-            currency,
-            status
-          )
-          VALUES ($1, $2, 'paystack', $3, 'NGN', 'initializing')
-          RETURNING *
+        INSERT INTO new_payments (
+          order_number,
+          payment_reference,
+          payment_gateway,
+          amount,
+          currency,
+          status
+        )
+        VALUES ($1, $2, 'paystack', $3, 'NGN', 'initializing')
+        RETURNING *
         `,
           [order.order_number, reference, amountInNaira],
         );
@@ -365,15 +329,13 @@ export class PaymentService {
 
         payment = insertResult.rows[0];
         isNewPayment = true;
-
-        console.log('New payment created:', payment.payment_reference);
       }
 
-      // 8. Commit before making the external Paystack request.
+      // 6. Save database changes before contacting Paystack
       await client.query('COMMIT');
       transactionStarted = false;
 
-      // 9. Reuse an existing authorization URL.
+      // 7. Reuse an existing authorization URL
       if (payment.status === 'pending' && payment.authorization_url) {
         return {
           status: 'pending',
@@ -382,7 +344,7 @@ export class PaymentService {
         };
       }
 
-      // 10. Don't blindly initialize an existing uncertain attempt.
+      // 8. Existing uncertain attempt: don't create another one
       if (!isNewPayment) {
         return {
           status: 'processing',
@@ -391,47 +353,30 @@ export class PaymentService {
         };
       }
 
-      // 11. Initialize the newly created payment with Paystack.
+      // 9. Initialize the new payment with Paystack
       return await this.sendInitializationRequest(
         client,
         order,
         payment,
         userId,
       );
-    } catch (err) {
-      console.error('Payment initialization error:', err);
+    } catch (error) {
+      console.error('Payment initialization error:', error);
 
       if (transactionStarted) {
         try {
           await client.query('ROLLBACK');
         } catch (rollbackError) {
-          console.error('Payment transaction rollback failed:', rollbackError);
+          console.error('Payment rollback failed:', rollbackError);
         }
       }
 
-      if (err instanceof HttpException) {
-        throw err;
+      if (error instanceof HttpException) {
+        throw error;
       }
 
       throw new InternalServerErrorException('Could not initialize payment');
     } finally {
-      // 12. Release advisory lock.
-      if (lockAcquired && orderNumber) {
-        try {
-          await client.query(
-            `
-            SELECT pg_advisory_unlock(
-              hashtextextended($1, 74123)
-            )
-          `,
-            [orderNumber],
-          );
-        } catch (unlockError) {
-          console.error('Advisory lock release failed:', unlockError);
-        }
-      }
-
-      // 13. Release database connection.
       client.release();
     }
   }
@@ -541,75 +486,121 @@ export class PaymentService {
     }
   }
 
-  private async verifyWithPaystack(reference: string) {
-    const response = await fetch(
-      `${this.paystackUrl}/transaction/verify/${encodeURIComponent(reference)}`,
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${this.secretKey}`,
-          'Content-Type': 'application/json',
+  async verifyPayment(reference: string, userId: string) {
+    const client = await this.db.connect();
+
+    try {
+      // 1. Find the payment and confirm it belongs to this user.
+      const paymentResult = await client.query<PaymentItems>(
+        `
+              SELECT np.id, np.order_number, np.payment_reference,
+                    np.amount, np.currency, np.status, np.authorization_url,
+                    np.created_at
+              FROM new_payments np
+              JOIN new_order no ON no.order_number = np.order_number
+              WHERE np.payment_reference = $1
+                AND no.user_id = $2
+              `,
+        [reference, userId],
+      );
+
+      if (paymentResult.rows.length === 0) {
+        throw new NotFoundException('Payment not found');
+      }
+
+      const payment = paymentResult.rows[0];
+
+      // 2. If already successful, don't process it again.
+      if (payment.status === 'success') {
+        return {
+          status: 'success',
+          message: 'Payment already verified',
+          reference,
+        };
+      }
+
+      // 3. Verify directly with Paystack.
+      const response = await fetch(
+        `${this.paystackUrl}/transaction/verify/${encodeURIComponent(reference)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${this.secretKey}`,
+            'Content-Type': 'application/json',
+          },
+          signal: AbortSignal.timeout(20000),
         },
-        signal: AbortSignal.timeout(20000),
-      },
-    );
-
-    const result = (await response.json()) as PaystackVerifyResponse;
-
-    if (response.status === 404) {
-      return {
-        kind: 'not_found',
-        data: result,
-      };
-    }
-
-    if (!response.ok || !result.status) {
-      throw new InternalServerErrorException(
-        'Could not verify payment with Paystack',
       );
-    }
 
-    const transaction = result.data;
+      const result = (await response.json()) as PaystackVerifyResponse;
 
-    if (!transaction) {
-      throw new InternalServerErrorException(
-        'Invalid Paystack verification response',
+      if (!response.ok || !result.status || !result.data) {
+        throw new InternalServerErrorException(
+          'Could not verify payment with Paystack',
+        );
+      }
+
+      const transaction = result.data;
+
+      if (transaction.status === 'success') {
+        await this.markPaymentSuccessful(client, payment, transaction);
+
+        return {
+          status: 'success',
+          message: 'Payment verified successfully',
+          reference,
+        };
+      }
+
+      if (
+        ['failed', 'abandoned', 'reversed', 'false'].includes(
+          transaction.status,
+        )
+      ) {
+        await this.markPaymentFailed(client, payment.id, transaction);
+
+        return {
+          status: 'failed',
+          message: 'Payment was unsuccessful',
+          reference,
+        };
+      }
+
+      await this.updatePaymentStatus(
+        client,
+        payment.id,
+        'unknown',
+        transaction,
       );
-    }
 
-    if (transaction.status === 'success') {
       return {
-        kind: 'success',
-        data: transaction,
+        status: 'processing',
+        message: 'Payment is still being processed',
+        reference,
       };
-    }
+    } catch (error) {
+      if (error instanceof HttpException) throw error;
 
-    if (['failed', 'abandoned', 'reversed'].includes(transaction.status)) {
-      return {
-        kind: 'failed',
-        data: transaction,
-      };
-    }
+      console.error('Payment verification error:', error);
 
-    return {
-      kind: 'processing',
-      data: transaction,
-    };
+      throw new InternalServerErrorException('Could not verify payment');
+    } finally {
+      client.release();
+    }
   }
 
   private async markPaymentSuccessful(
     client: PoolClient,
     payment: PaymentItems,
-    transaction: any,
+    transaction: PaystackVerifyResponse,
   ) {
     const expectedAmount = Math.round(Number(payment.amount) * 100);
 
-    // Never trust a successful status alone.
     if (
-      transaction.reference !== payment.payment_reference ||
-      Number(transaction.amount) !== expectedAmount ||
-      transaction.currency !== 'NGN' ||
-      transaction.status !== 'success'
+      transaction.data.reference !== payment.payment_reference ||
+      Number(transaction.data.amount) !== expectedAmount ||
+      transaction.data.currency !== 'NGN' ||
+      transaction.data.status !== 'success'
     ) {
       throw new ConflictException(
         'Payment verification details do not match the order',
@@ -639,6 +630,22 @@ export class PaymentService {
           updated_at = NOW()
         WHERE order_number = $1
         `,
+        [payment.order_number],
+      );
+
+      await client.query(
+        `
+      UPDATE new_cart
+      SET
+        cart_status = 'converted',
+        updated_at = NOW()
+      WHERE user_id = (
+        SELECT user_id
+        FROM new_order
+        WHERE order_number = $1
+      )
+      AND cart_status = 'active'
+      `,
         [payment.order_number],
       );
 
