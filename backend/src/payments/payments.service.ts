@@ -99,6 +99,26 @@ export interface PaystackVerifyResponse {
   };
 }
 
+type PaystackTransaction = {
+  id: number;
+  status: string;
+  reference: string;
+  amount: number;
+  currency: string;
+  paid_at: string;
+  channel: string;
+  customer: {
+    email: string;
+    customer_code: string;
+  };
+  authorization?: {
+    authorization_code: string;
+    reusable: boolean;
+    last4: string;
+    brand: string;
+  };
+};
+
 @Injectable()
 export class PaymentService {
   private readonly secretKey: string;
@@ -592,15 +612,15 @@ export class PaymentService {
   private async markPaymentSuccessful(
     client: PoolClient,
     payment: PaymentItems,
-    transaction: PaystackVerifyResponse,
+    transaction: PaystackTransaction,
   ) {
     const expectedAmount = Math.round(Number(payment.amount) * 100);
 
     if (
-      transaction.data.reference !== payment.payment_reference ||
-      Number(transaction.data.amount) !== expectedAmount ||
-      transaction.data.currency !== 'NGN' ||
-      transaction.data.status !== 'success'
+      transaction.reference !== payment.payment_reference ||
+      Number(transaction.amount) !== expectedAmount ||
+      transaction.currency !== 'NGN' ||
+      transaction.status !== 'success'
     ) {
       throw new ConflictException(
         'Payment verification details do not match the order',
@@ -640,7 +660,7 @@ export class PaymentService {
         cart_status = 'converted',
         updated_at = NOW()
       WHERE user_id = (
-        SELECT user_id
+       SELECT user_id::uuid
         FROM new_order
         WHERE order_number = $1
       )

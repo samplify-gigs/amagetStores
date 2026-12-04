@@ -139,9 +139,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const resetCart = () => {
     try {
       localStorage.removeItem(CART_STORAGE_KEY);
-    } catch {
-      // ignore — nothing to clean up
-    }
+    } catch {}
     dispatch({ type: "SET_CART", payload: [] });
     setError(null);
   };

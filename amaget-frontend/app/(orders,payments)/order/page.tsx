@@ -202,7 +202,9 @@ export default function DeliveryPaymentPage() {
       const paymentRes = await paymentInit.json();
 
       console.log("order response:", orderRes);
-      console.log("failed to place order:", paymentRes);
+      console.log("place order response:", paymentRes);
+      const authurl = paymentRes.authorization_url;
+      router.push(`${authurl}`);
     } catch (err) {
       console.log("failed to place order:", err);
     }
