@@ -62,7 +62,7 @@ function PaymentCallbackContent() {
     if (status !== "success") return;
 
     const timer = setTimeout(
-      () => router.push("/order_confirmation"),
+      () => router.push(`/order-confirmation?reference=${reference}`),
       REDIRECT_DELAY,
     );
     return () => clearTimeout(timer);

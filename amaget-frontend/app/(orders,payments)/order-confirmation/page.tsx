@@ -1,18 +1,21 @@
+"use client";
 import Button from "@/components/Auth/button";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
-export const metadata = { title: "Order confirmed" };
+const deliveryStatus = "Order confirmed";
 
-// Mock data for now. Replace with the real order later.
-const order = {
-  number: "AMG-20481937",
-  date: "1 December 2026, 2:15 PM",
-  total: 1485000,
-  paymentStatus: "Paid",
-  deliveryStatus: "Order confirmed",
+type OrderDetailsProps = {
+  payment_reference: string;
+  order_number: string;
+  amount: number;
+  payment_status: string;
+  subtotal: number;
+  total_amount: number;
+  updated_at: string;
 };
 
-// Motion lives here and only runs for people who haven't asked for reduced motion.
 const css = `
 @media (prefers-reduced-motion: no-preference) {
   .amaget-drive { animation: amaget-drive 1s cubic-bezier(.22,.9,.3,1) both; }
@@ -30,7 +33,6 @@ const css = `
 @keyframes amaget-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 `;
 
-// A 4-point sparkle centred on 0,0
 const sparkle =
   "M0 -9 L2.5 -2.5 L9 0 L2.5 2.5 L0 9 L-2.5 2.5 L-9 0 L-2.5 -2.5Z";
 
@@ -174,7 +176,110 @@ function Row({
   );
 }
 
-export default function OrderConfirmationPage() {
+function SummarySkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading order details"
+      className="mt-2 divide-y divide-border"
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex items-center justify-between gap-4 py-4">
+          <div className="h-5 w-24 animate-pulse rounded bg-foreground/10 motion-reduce:animate-none" />
+          <div className="h-5 w-32 animate-pulse rounded bg-foreground/10 motion-reduce:animate-none" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function formatDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-NG", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function errorMessage(status: number, serverMessage?: string) {
+  if (status >= 500) {
+    return "Something went wrong on our side. Please try again in a moment.";
+  }
+  if (serverMessage) return serverMessage;
+  if (status === 401 || status === 403) {
+    return "Please sign in to view this order.";
+  }
+  if (status === 404) return "We couldn’t find an order for this payment.";
+  return "We couldn’t load your order details.";
+}
+
+function OrderConfirmationContent() {
+  const searchParams = useSearchParams();
+  const [orderDetails, setOrderDetails] = useState<OrderDetailsProps | null>(
+    null,
+  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const BaseUrl = process.env.NEXT_PUBLIC_BASEURL;
+
+  const reference = searchParams.get("reference");
+  
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function fetchOrderDetails() {
+      if (!reference) {
+        setError("Payment reference is missing.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const res = await fetch(`${BaseUrl}/payments/display-order-details`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({ reference }),
+          signal: controller.signal,
+        });
+        const result = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          setError(errorMessage(res.status, result.message));
+          return;
+        }
+
+        if (!result.order_number) {
+          setError("We couldn’t read your order details.");
+          return;
+        }
+
+        setOrderDetails(result);
+        console.log("fetch order details:", result);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+
+        setError(
+          err instanceof TypeError
+            ? "Can’t reach the server. Check your connection and try again."
+            : "Something went wrong. Please try again.",
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+
+    fetchOrderDetails();
+
+    return () => controller.abort();
+  }, [reference, BaseUrl]);
+
   return (
     <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 sm:px-6 lg:px-10">
       <style>{css}</style>
@@ -201,44 +306,69 @@ export default function OrderConfirmationPage() {
         {/* Order details */}
         <section
           aria-labelledby="order-summary"
+          aria-busy={loading}
           className="amaget-rise rounded-3xl bg-card px-6 py-6 shadow-sm sm:px-8 sm:py-8 lg:row-span-2 lg:self-center"
           style={{ animationDelay: "1.1s" }}
         >
           <h2 id="order-summary" className="text-xl font-semibold">
             Order summary
           </h2>
-          <dl className="mt-2 divide-y divide-border">
-            <Row label="Order number">{order.number}</Row>
-            <Row label="Order date">{order.date}</Row>
-            <Row label="Total paid">
-              <span className="text-xl">
-                ₦{order.total.toLocaleString("en-NG")}
-              </span>
-            </Row>
-            <Row label="Payment status">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-sm text-emerald-700 dark:text-emerald-400">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                  className="size-4"
+
+          {loading ? (
+            <SummarySkeleton />
+          ) : error || !orderDetails ? (
+            <div role="alert" className="py-8 text-center">
+              <p className="font-semibold">
+                We couldn’t load your order details
+              </p>
+              <p className="mt-1 text-sm text-foreground/70">{error}</p>
+              {/* Retrying makes no sense if the link has no reference */}
+              {reference && (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-4 inline-flex h-11 items-center justify-center rounded-xl border border-border bg-card px-5 text-sm font-semibold transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  <path d="m5 12 5 5 9-10" />
-                </svg>
-                {order.paymentStatus}
-              </span>
-            </Row>
-            <Row label="Delivery status">
-              <span className="inline-flex items-center gap-2 rounded-full bg-background px-3 py-1 text-sm">
-                <span className="size-2 rounded-full bg-primary" />
-                {order.deliveryStatus}
-              </span>
-            </Row>
-          </dl>
+                  Try again
+                </button>
+              )}
+            </div>
+          ) : (
+            <dl className="mt-2 divide-y divide-border">
+              <Row label="Order number">{orderDetails.order_number}</Row>
+              <Row label="Order date">
+                {formatDate(orderDetails.updated_at)}
+              </Row>
+              <Row label="Total paid">
+                <span className="text-xl">
+                  ₦{Number(orderDetails.total_amount).toLocaleString("en-NG")}
+                </span>
+              </Row>
+              <Row label="Payment status">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-sm text-emerald-700 capitalize dark:text-emerald-400">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                    className="size-4"
+                  >
+                    <path d="m5 12 5 5 9-10" />
+                  </svg>
+                  {orderDetails.payment_status}
+                </span>
+              </Row>
+              <Row label="Delivery status">
+                <span className="inline-flex items-center gap-2 rounded-full bg-background px-3 py-1 text-sm">
+                  <span className="size-2 rounded-full bg-primary" />
+                  {deliveryStatus}
+                </span>
+              </Row>
+            </dl>
+          )}
         </section>
 
         {/* Actions */}
@@ -247,8 +377,10 @@ export default function OrderConfirmationPage() {
           style={{ animationDelay: "1.25s" }}
         >
           {/* TODO: connect tracking here. For example, wrap this in a <Link> to your
-              tracking page using order.number, or add an onClick that opens it. */}
-          <Button className="sm:min-w-44">Track Package</Button>
+              tracking page using orderDetails.order_number, or add an onClick that opens it. */}
+          <Button className="sm:min-w-44" disabled={!orderDetails}>
+            Track Package
+          </Button>
 
           <Link
             href="/"
@@ -259,5 +391,13 @@ export default function OrderConfirmationPage() {
         </div>
       </div>
     </main>
+  );
+}
+
+export default function OrderConfirmationPage() {
+  return (
+    <Suspense fallback={null}>
+      <OrderConfirmationContent />
+    </Suspense>
   );
 }

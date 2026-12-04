@@ -119,6 +119,16 @@ type PaystackTransaction = {
   };
 };
 
+export interface DisplayOrderProps {
+  payment_reference: string;
+  order_number: string;
+  amount: number;
+  payment_status: string;
+  subtotal: number;
+  total_amount: number;
+  updated_at: Date;
+}
+
 @Injectable()
 export class PaymentService {
   private readonly secretKey: string;
@@ -711,5 +721,45 @@ export class PaymentService {
       `,
       [status, JSON.stringify(gatewayResponse), paymentId],
     );
+  }
+
+  async displayOrderDetails(userId: string, reference: string) {
+    console.log('reaching fetch order:', reference);
+    try {
+      const result = await this.db.query<DisplayOrderProps>(
+        `
+      SELECT
+        np.payment_reference,
+        np.order_number,
+        np.amount,
+        np.status AS payment_status,
+        no.subtotal,
+        no.total_amount,
+        no.updated_at
+      FROM new_payments np
+      JOIN new_order no
+        ON no.order_number = np.order_number
+      WHERE np.payment_reference = $1
+        AND no.user_id = $2
+      `,
+        [reference, userId],
+      );
+
+      if (result.rows.length === 0) {
+        throw new NotFoundException('Order not found');
+      }
+
+      return result.rows[0];
+    } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
+
+      console.error('Display order details error:', error);
+
+      throw new InternalServerErrorException(
+        'Could not retrieve order details',
+      );
+    }
   }
 }

@@ -44,4 +44,15 @@ export class PaymentController {
 
     return this.paymentService.verifyPayment(reference, userId);
   }
+
+  @Post('display-order-details')
+  orderDisplay(
+    @Body() Body: { reference: string },
+    @Req() req: AuthenticatedRequest,
+  ) {
+    const userId = req.user!.sub;
+    const { reference } = Body;
+    
+    return this.paymentService.displayOrderDetails(userId, reference);
+  }
 }
