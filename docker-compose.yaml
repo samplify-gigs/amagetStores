@@ -1,0 +1,71 @@
+
+name: amaget
+
+services:
+
+  # NEXT.JS FRONTEND
+  frontend:
+    build:
+      context: ./amaget-frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_BASEURL: ${NEXT_PUBLIC_BASEURL}
+        NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME: ${NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID}
+
+    ports:
+      - "3000:3000"
+
+    restart: unless-stopped
+
+
+  # NESTJS BACKEND
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    env_file:
+      - ./backend/.env
+
+    ports:
+      - "8080:8080"
+
+    depends_on:
+      database:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+
+  # POSTGRESQL DATABASE
+  database:
+    image: postgres:18
+
+    environment:
+      POSTGRES_USER: ${DB_USER:?DB_USER is required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME is required}
+
+    ports:
+      - "127.0.0.1:5433:5432"
+
+    volumes:
+      - amaget-postgres-data:/var/lib/postgresql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+    restart: unless-stopped
+
+
+# PERSISTENT DATABASE STORAGE
+volumes:
+  amaget-postgres-data:
+    name: amaget-postgres-data

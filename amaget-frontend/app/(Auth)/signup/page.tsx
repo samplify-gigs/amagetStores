@@ -19,6 +19,7 @@ export default function SignUpPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
   const router = useRouter();
+  const BaseUrl = process.env.NEXT_PUBLIC_BASEURL;
 
   // Checks the inputs and returns a message for each one that is wrong.
   function validate() {
@@ -42,7 +43,7 @@ export default function SignUpPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:8080/auth/register", {
+      const res = await fetch(`${BaseUrl}/auth/register`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

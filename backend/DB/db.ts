@@ -1,3 +1,4 @@
+
 import { Module, Global } from '@nestjs/common';
 import { Pool } from 'pg';
 
@@ -8,11 +9,11 @@ import { Pool } from 'pg';
       provide: 'PG_POOL',
       useFactory: () => {
         return new Pool({
-          connectionString:
-            'postgres://postgres:bisolaluv@localhost:5432/postgres',
-          password: 'bisolaluv',
-          user: 'postgres',
-          
+          host: process.env.DB_HOST,
+          port: Number(process.env.DB_PORT),
+          database: process.env.DB_NAME,
+          user: process.env.DB_USER,
+          password: process.env.DB_PASSWORD,
         });
       },
     },

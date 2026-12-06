@@ -1,6 +1,5 @@
 "use client";
 
-import { useCart } from "@/components-utils/cart/items-to-cart";
 import { DeliveryStep } from "@/components/order/delivery-step";
 import { LocationStep } from "@/components/order/location-step";
 import { MobileTotalBar } from "@/components/order/mobile-top-bar";
@@ -17,7 +16,7 @@ import {
 } from "@/db/order-mock";
 import { PriceFormatter } from "@/Helper-functions/price";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { IoLockClosedOutline, IoAlertCircleOutline } from "react-icons/io5";
 
 type FetchStatus = "loading" | "error" | "success";
@@ -36,7 +35,6 @@ interface Area {
   delivery_options: DeliveryOptionProps[];
 }
 
-// Labels / icons / ETAs live in the mock file; only the FEE comes from the backend.
 type DeliveryMeta =
   | (typeof fastDeliveryOptions)[number]
   | (typeof standardDeliveryOptions)[number];
@@ -252,10 +250,7 @@ export default function DeliveryPaymentPage() {
               Check your connection and try again.
             </p>
           </div>
-          <button
-            onClick={fetchDeliveryItems}
-            className="mt-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-secondary transition-transform active:scale-[0.98]"
-          >
+          <button className="mt-2 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-secondary transition-transform active:scale-[0.98]">
             Try again
           </button>
         </div>
