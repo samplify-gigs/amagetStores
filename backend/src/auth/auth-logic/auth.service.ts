@@ -180,7 +180,7 @@ export class AuthService {
 
   //google direct login or signup
   private async verifyGoogleToken(credential: string) {
-    console.log('google details:', credential);
+    
     const ticket = await this.googleClient.verifyIdToken({
       idToken: credential,
       audience: process.env.GOOGLE_CLIENT_ID,

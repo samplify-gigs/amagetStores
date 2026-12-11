@@ -279,9 +279,9 @@ export class UsersRepository {
   async findGoogleUser(googleId: string): Promise<User | null> {
     const result = await this.db.query<UserRow>(
       `SELECT u.id, u.first_name, u.last_name, u.email,
-            u.email_verified, u.roles
+            u.email_verified, u.role
      FROM new_users u
-     INNER JOIN user_identities ui ON ui.user_id = u.id
+     INNER JOIN new_google_user_identities ui ON ui.user_id = u.id
      WHERE ui.provider = $1
      AND ui.provider_user_id = $2`,
       ['google', googleId],
@@ -315,16 +315,16 @@ export class UsersRepository {
 
       const userResult = await client.query<UserRow>(
         `INSERT INTO new_users
-        (first_name, last_name, email, password, email_verified)
-       VALUES ($1, $2, $3, NULL, TRUE)
-       RETURNING id, first_name, last_name, email, email_verified, roles`,
-        [first_name, last_name, email],
+        (first_name, last_name, email,password_hash, email_verified)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, first_name, last_name, email, email_verified, role`,
+        [first_name, last_name, email, 'google-sign-method', true],
       );
 
       const user = userResult.rows[0];
 
       await client.query(
-        `INSERT INTO user_identities
+        `INSERT INTO new_google_user_identities
         (user_id, provider, provider_user_id)
        VALUES ($1, $2, $3)`,
         [user.id, 'google', googleId],

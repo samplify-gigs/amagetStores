@@ -86,13 +86,14 @@ export class AuthController {
     body: GoogleLoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
+   
     const result = await this.authService.googleLogin(body);
 
     response.cookie('access_token', result.access_token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 15 * 60 * 1000,
+      maxAge: 24 * 60 * 60 * 1000,
     });
 
     return {

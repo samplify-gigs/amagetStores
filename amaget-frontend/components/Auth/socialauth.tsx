@@ -1,9 +1,10 @@
-import { FacebookIcon, GoogleIcon } from "./icons";
+import { GoogleLogin } from "@react-oauth/google";
 
-const socialButton =
-  "inline-flex h-12 items-center justify-center gap-3 rounded-xl border border-black/20 bg-card text-sm font-semibold transition hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-
-export default function SocialAuth({ action }: { action: "Sign in" | "Sign up" }) {
+export default function SocialAuth({
+  action,
+}: {
+  action: "Sign in" | "Sign up";
+}) {
   return (
     <div>
       <div className="flex items-center gap-4 text-sm text-foreground/60">
@@ -13,14 +14,39 @@ export default function SocialAuth({ action }: { action: "Sign in" | "Sign up" }
       </div>
 
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <button type="button" aria-label={`${action} with Google`} className={socialButton}>
+        {/*<button type="button" aria-label={`${action} with Google`} className={socialButton}>
           <GoogleIcon className="size-5" />
           Google
-        </button>
-        <button type="button" aria-label={`${action} with Facebook`} className={socialButton}>
-          <FacebookIcon className="size-5" />
-          Facebook
-        </button>
+        </button>*/}
+
+        <GoogleLogin
+          onSuccess={async (response) => {
+            try {
+              const res = await fetch(
+                `${process.env.NEXT_PUBLIC_BASEURL}/auth/google`,
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                  },
+                  credentials: "include",
+                  body: JSON.stringify({
+                    credential: response.credential,
+                  }),
+                },
+              );
+
+              const data = await res.json();
+
+              console.log(data);
+            } catch (error) {
+              console.error("Google login error:", error);
+            }
+          }}
+          onError={() => {
+            console.log("Google Login Failed");
+          }}
+        />
       </div>
     </div>
   );
