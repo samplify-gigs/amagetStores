@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Resend } from 'resend';
+import { OrderItem } from 'src/payments/payments.service';
 
 @Injectable()
 export class EmailService {
@@ -449,11 +450,7 @@ export class EmailService {
     deliveryLocation: string,
     deliveryMethod: string,
     totalAmount: number,
-    orderItems: {
-      product_name: string;
-      quantity: number;
-      unit_price: number;
-    }[],
+    orderItems: OrderItem[],
   ) {
     const itemsHtml = orderItems
       .map(

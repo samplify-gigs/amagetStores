@@ -11,6 +11,7 @@ import { randomUUID } from 'crypto';
 import { Pool, PoolClient } from 'pg';
 import { CreateOrderDto } from 'src/DTOs/payments/checkingOrders';
 import { ConfigService } from '@nestjs/config';
+import { EmailService } from 'src/email/email.service';
 interface CartId {
   id: number;
 }
@@ -62,8 +63,26 @@ interface PaymentItems {
   currency: string;
   status: StatusProps;
   authorization_url: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  total_amount: number;
   created_at: Date;
+  order_id: string;
+
+  // Delivery details
+  delivery_address: string;
+  delivery_location: string;
+  delivery_method: string;
 }
+
+export interface OrderItem {
+  product_name: string;
+  quantity: number;
+  unit_price: string | number;
+}
+
+
 
 interface PaystackResponseProps {
   status: boolean;
@@ -138,6 +157,7 @@ export class PaymentService {
   constructor(
     @Inject('PG_POOL') private readonly db: Pool,
     private readonly configService: ConfigService,
+    private readonly emailService: EmailService,
   ) {
     this.paystackUrl =
       this.configService.get<string>('PAYSTACK_BASE_URL') ??
@@ -523,14 +543,31 @@ export class PaymentService {
       // 1. Find the payment and confirm it belongs to this user.
       const paymentResult = await client.query<PaymentItems>(
         `
-              SELECT np.id, np.order_number, np.payment_reference,
-                    np.amount, np.currency, np.status, np.authorization_url,
-                    np.created_at
-              FROM new_payments np
-              JOIN new_order no ON no.order_number = np.order_number
-              WHERE np.payment_reference = $1
-                AND no.user_id = $2
-              `,
+                   SELECT
+              np.id,
+              np.order_number,
+              np.payment_reference,
+              np.amount,
+              np.currency,
+              np.status,
+
+              no.id AS order_id,
+              no.customer_name,
+              no.customer_email,
+              no.customer_phone,
+              no.total_amount,
+              no.delivery_address,
+              no.delivery_location_id,
+              no.delivery_type
+
+          FROM new_payments np
+          JOIN new_order no
+              ON no.order_number = np.order_number
+
+          WHERE np.payment_reference = $1
+          AND no.user_id = $2;
+
+                                `,
         [reference, userId],
       );
 
@@ -539,6 +576,19 @@ export class PaymentService {
       }
 
       const payment = paymentResult.rows[0];
+
+      const itemsResult = await client.query<OrderItem>(
+        `
+          SELECT
+            product_name,
+            quantity,
+            unit_price
+          FROM new_order_items
+          WHERE order_id = $1
+          ORDER BY id ASC
+  `,
+        [payment.order_id],
+      );
 
       // 2. If already successful, don't process it again.
       if (payment.status === 'success') {
@@ -574,6 +624,37 @@ export class PaymentService {
 
       if (transaction.status === 'success') {
         await this.markPaymentSuccessful(client, payment, transaction);
+        //send email to customer
+        try {
+          await this.emailService.orderConfirmationEmail(
+            payment.customer_email,
+            payment.customer_name,
+            payment.order_number,
+            Number(payment.total_amount),
+            reference,
+            `${process.env.FRONTEND_URL}/account/orders/${payment.order_number}`,
+          );
+        } catch (error) {
+          console.error('Order confirmation email failed:', error);
+        }
+
+        try {
+          const orderItems = itemsResult.rows;
+
+          await this.emailService.logisticsOrderEmail(
+            payment.order_number,
+            payment.customer_name,
+            payment.customer_phone,
+            payment.customer_email,
+            payment.delivery_address,
+            payment.delivery_location,
+            payment.delivery_method,
+            Number(payment.total_amount),
+            orderItems,
+          );
+        } catch (error) {
+          console.error('Logistics notification email failed:', error);
+        }
 
         return {
           status: 'success',
@@ -589,6 +670,21 @@ export class PaymentService {
       ) {
         await this.markPaymentFailed(client, payment.id, transaction);
 
+        //send failed order
+        try {
+          await this.emailService.failedOrderEmail(
+            payment.customer_email,
+            payment.customer_name,
+            payment.order_number,
+            reference,
+            Number(payment.total_amount),
+            transaction.status,
+            `${process.env.FRONTEND_URL}/account/orders/${payment.order_number}`,
+          );
+        } catch (error) {
+          console.error('Failed order notification email:', error);
+        }
+
         return {
           status: 'failed',
           message: 'Payment was unsuccessful',
@@ -602,6 +698,19 @@ export class PaymentService {
         'unknown',
         transaction,
       );
+
+      try {
+        await this.emailService.pendingOrderEmail(
+          payment.customer_email,
+          payment.customer_name,
+          payment.order_number,
+          reference,
+          Number(payment.total_amount),
+          `${process.env.FRONTEND_URL}/account/orders/${payment.order_number}`,
+        );
+      } catch (error) {
+        console.error('Pending order notification email:', error);
+      }
 
       return {
         status: 'processing',
