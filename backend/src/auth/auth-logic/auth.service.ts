@@ -81,7 +81,7 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     // 1. Find user
-    
+
     const user = await this.usersRepository.findCredentials(dto.email);
 
     if (!user || !user.password_hash) {
@@ -129,7 +129,6 @@ export class AuthService {
   // verify email
 
   async verifyEmail(token: string) {
-    
     const tokenHash = createHash('sha256').update(token).digest('hex');
 
     const verified = await this.usersRepository.verifyEmail(tokenHash);
@@ -180,7 +179,6 @@ export class AuthService {
 
   //google direct login or signup
   private async verifyGoogleToken(credential: string) {
-    
     const ticket = await this.googleClient.verifyIdToken({
       idToken: credential,
       audience: process.env.GOOGLE_CLIENT_ID,
@@ -336,5 +334,15 @@ export class AuthService {
     return {
       message: 'Password reset successful. You can now log in.',
     };
+  }
+
+  async findMe(userId: string) {
+    const result = await this.usersRepository.findById(userId);
+
+    if (!result) {
+      throw new UnauthorizedException('user not found');
+    }
+
+    return result;
   }
 }

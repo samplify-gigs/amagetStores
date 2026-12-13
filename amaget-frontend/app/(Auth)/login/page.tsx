@@ -115,7 +115,7 @@ export default function LoginPage() {
             />
             Remember me
           </label>
-          <AuthLink href="#">Forgot password?</AuthLink>
+          <AuthLink href="/forgot-password">Forgot password?</AuthLink>
         </div>
 
         <Button className="w-full" type="submit">

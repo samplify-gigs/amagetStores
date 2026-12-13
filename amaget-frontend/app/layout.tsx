@@ -6,6 +6,7 @@ import { CartProvider } from "@/components-utils/cart/items-to-cart";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
 import GoogleProvider from "@/components/Auth/Google/GoogleProvider";
+import { AuthProvider } from "@/components/Auth/context/AuthContext";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
@@ -29,9 +30,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-screen flex-col">
         <GoogleProvider>
-        <CartProvider>
-          <main className="flex flex-1 flex-col">{children}</main>
-        </CartProvider>
+          <AuthProvider>
+            <CartProvider>
+              <main className="flex flex-1 flex-col">{children}</main>
+            </CartProvider>
+          </AuthProvider>
         </GoogleProvider>
       </body>
     </html>

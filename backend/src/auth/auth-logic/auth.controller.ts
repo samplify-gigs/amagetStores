@@ -1,4 +1,12 @@
-import { Body, Controller, Post, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 
 import type { Response } from 'express';
 
@@ -21,10 +29,22 @@ import {
 } from '../../zod/zod.auth';
 
 import { ZodValidationPipe } from '../../zod/zod.validation';
+import {
+  type AuthenticatedRequest,
+  JwtAuthGuard,
+} from '../AuthGuards/authgard';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  async getMe(@Req() req: AuthenticatedRequest) {
+    const userId = req.user!.sub;
+    console.log('user id:', userId);
+    return this.authService.findMe(userId);
+  }
 
   @Post('register')
   async register(
@@ -86,7 +106,6 @@ export class AuthController {
     body: GoogleLoginDto,
     @Res({ passthrough: true }) response: Response,
   ) {
-   
     const result = await this.authService.googleLogin(body);
 
     response.cookie('access_token', result.access_token, {
@@ -107,6 +126,7 @@ export class AuthController {
     @Body(new ZodValidationPipe(forgotPasswordSchema))
     body: ForgotPasswordDto,
   ) {
+    console.log('email:', body);
     return this.authService.forgotPassword(body.email);
   }
 
@@ -115,6 +135,21 @@ export class AuthController {
     @Body(new ZodValidationPipe(resetPasswordSchema))
     body: ResetPasswordDto,
   ) {
+    console.log('email:', body);
     return this.authService.resetPassword(body);
+  }
+
+  @Post('logout')
+  logout(@Res({ passthrough: true }) res: Response) {
+    res.clearCookie('access_token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
+
+    return {
+      message: 'Logged out successfully',
+    };
   }
 }

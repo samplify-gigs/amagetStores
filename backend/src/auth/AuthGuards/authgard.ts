@@ -22,7 +22,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(private readonly jwtService: JwtService) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    console.log('auth guard fack off');
+        
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
 
     const token = request.cookies?.access_token;

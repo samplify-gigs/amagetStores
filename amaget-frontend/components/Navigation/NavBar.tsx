@@ -15,11 +15,90 @@ import { Overlay, SideBar } from "../Sidebar/sidebar";
 import { useDebounce } from "@/Helper-functions/useDebounce";
 import { SearchDropDown } from "./searchDropdown";
 import { useCart } from "@/components-utils/cart/items-to-cart";
+import { IoLogOutOutline } from "react-icons/io5";
+import { useAuth } from "@/components/Auth/context/AuthContext";
 
 type Products = {
   id: string;
   name: string;
 };
+
+function ProfileBadge({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  const loggedIn = !isLoading && isAuthenticated;
+
+  return (
+    <span
+      className={`relative inline-flex rounded-full transition-all duration-300 ${
+        loggedIn
+          ? "shadow-[0_0_10px_rgba(255,255,255,0.35)] hover:scale-105"
+          : ""
+      }`}
+    >
+      {children}
+
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute -right-1 -top-1 flex size-3.5 items-center justify-center rounded-full bg-green-500 text-white shadow-sm ring-2 ring-primary transition-all duration-300 ease-out ${
+          loggedIn ? "scale-100 opacity-100" : "scale-0 opacity-0"
+        }`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      </span>
+
+      {loggedIn && <span className="sr-only">Signed in</span>}
+    </span>
+  );
+}
+
+function LogoutButton({ showLabel = false }: { showLabel?: boolean }) {
+  const { isAuthenticated, isLoading, refreshUser } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  if (isLoading || !isAuthenticated) return null;
+
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      // TODO: call your backend logout endpoint here so it clears the auth
+      // cookie, e.g.
+      //   await fetch(`${process.env.NEXT_PUBLIC_BASEURL}/auth/logout`, {
+      //     method: "POST",
+      //     credentials: "include",
+      //   });
+
+      // Re-checks /auth/me. Once the cookie is gone it fails, so the context
+      // sets user to null and the navbar returns to the logged-out look.
+      await refreshUser();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleLogout}
+      disabled={loggingOut}
+      aria-label="Log out"
+      className="flex h-10 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-sm text-secondary/90 transition-colors hover:bg-white/15 active:bg-white/25 disabled:opacity-60 cursor-pointer"
+    >
+      <IoLogOutOutline size={22} />
+      {showLabel && <span>{loggingOut ? "Logging out..." : "Logout"}</span>}
+    </button>
+  );
+}
 
 export function Navbar() {
   const [open, setOpenAction] = useState(false);
@@ -96,7 +175,6 @@ export function Navbar() {
     return () => controller.abort();
   }, [debouncedValue, baseUrl]);
 
- 
   return (
     <nav ref={navRef} className="w-full fixed z-50">
       {/** top bar for lg */}
@@ -140,8 +218,12 @@ export function Navbar() {
               href="/cart"
               className="relative flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors"
             >
-              <UserIcon className="h-5 w-5 cursor-pointer text-secondary" />
+              <ProfileBadge>
+                <UserIcon className="h-5 w-5 cursor-pointer text-secondary" />
+              </ProfileBadge>
             </Link>
+
+            <LogoutButton />
 
             {/* Cart */}
             <Link
@@ -210,7 +292,9 @@ export function Navbar() {
           {/* right side for tabs*/}
 
           <div className="flex items-center gap-1 flex-shrink-0">
-            <UserIcon />
+            <ProfileBadge>
+              <UserIcon />
+            </ProfileBadge>
             <Link href="/cart" className="relative">
               <button className="p-2 rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors cursor-pointer">
                 <IoCartOutline size={22} />
@@ -220,6 +304,7 @@ export function Navbar() {
                 {loading ? "" : items.length}
               </span>
             </Link>
+            <LogoutButton />
           </div>
         </div>
 
@@ -273,7 +358,9 @@ export function Navbar() {
           <div className="flex gap-4 items-center mr-4">
             <div className="flex gap-3 items-center">
               <span className="text-secondary/90">Account</span>
-              <UserIcon className="text-secondary/90" />
+              <ProfileBadge>
+                <UserIcon className="text-secondary/90" />
+              </ProfileBadge>
             </div>
 
             <Link href="/cart" className="relative">
@@ -284,6 +371,8 @@ export function Navbar() {
                 {loading ? "" : items.length}
               </span>
             </Link>
+
+            <LogoutButton showLabel />
           </div>
         </div>
       </div>

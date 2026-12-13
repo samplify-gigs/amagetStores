@@ -130,7 +130,9 @@ export default function SignUpPage() {
       </form>
 
       <div className="mt-8">
-        <SocialAuth action="Sign up" />
+       
+        <SocialAuth action="Sign up" text="signup_with" />
+         
       </div>
 
       <p className="mt-6 text-center text-xs leading-5 text-foreground/60">

@@ -125,7 +125,7 @@ export class UsersRepository {
   // FIND USER BY ID
   async findById(id: string): Promise<User | null> {
     const result = await this.db.query<UserRow>(
-      `SELECT id, first_name, last_name, email, email_verified, roles
+      `SELECT id, first_name, last_name, email, email_verified, role
        FROM new_users
        WHERE id = $1`,
       [id],
