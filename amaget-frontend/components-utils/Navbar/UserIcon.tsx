@@ -1,5 +1,6 @@
 import { FaUser } from "react-icons/fa";
 
+
 type Userprops = {
   size?: number;
   className?: string;

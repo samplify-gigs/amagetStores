@@ -6,6 +6,8 @@ import UpgradePc from "@/components/upgrade-pc/upgrade-pc";
 import { Lifestyle } from "@/components/Lifestyle-carousels/Lifestyle";
 import { BNPL } from "@/components/BNPL-carousel/bnpl";
 import { useEffect, useState, useCallback } from "react";
+import HeroMega from "@/components/motions/megadeals";
+import { SaleBannerMobile, SaleCardsDesktop } from "@/components/motions/sales-banner";
 
 interface CarouselItems {
   id: string;
@@ -65,13 +67,16 @@ export default function Home() {
   return (
     <main>
       <HeroCarousel />
+       <SaleCardsDesktop /> 
       <section className="bg-secondary">
         <HotSales
           hotsales={data?.hotsales || []}
           status={status}
           onRetry={onRetry}
         />
+        <SaleBannerMobile /> 
         <BrowseCategorySection />
+        
         <UpgradePc
           upgrade={data?.upgradepc || []}
           status={status}

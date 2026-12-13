@@ -86,3 +86,41 @@ body {
   .confetti-piece, .success-ring { display: none; }
   .success-check { animation: none; stroke-dashoffset: 0; }
 }
+
+
+/* ---- Sale banner motion ---- */
+@keyframes sale-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+/* One row at a time goes from outline to filled */
+@keyframes sale-fill {
+  0%, 16%   { color: var(--sale-fill, #fff); -webkit-text-stroke-color: transparent; }
+  24%, 100% { color: transparent; -webkit-text-stroke-color: var(--sale-stroke, rgba(255,255,255,0.6)); }
+}
+@keyframes sale-blob {
+  0%, 100% { transform: translate(0, 0); }
+  50%      { transform: translate(18px, 12px); }
+}
+@keyframes sale-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8) rotate(0deg); }
+  50%      { opacity: 1;    transform: scale(1.1) rotate(20deg); }
+}
+
+.sale-rise    { animation: sale-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.sale-blob    { animation: sale-blob 9s ease-in-out infinite; }
+.sale-twinkle { animation: sale-twinkle 3s ease-in-out infinite; }
+
+.sale-row {
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--sale-stroke, rgba(255, 255, 255, 0.6));
+  animation: sale-fill 3s ease-in-out infinite;
+  animation-delay: calc(var(--i) * 0.6s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sale-rise, .sale-blob, .sale-twinkle { animation: none; }
+  .sale-row { animation: none; }
+  /* Static look: the middle row stays filled, like your reference */
+  .sale-row:nth-child(3) { color: var(--sale-fill, #fff); -webkit-text-stroke-color: transparent; }
+}

@@ -215,7 +215,7 @@ export function Navbar() {
           <div className="flex items-center gap-2">
             {/* User */}
             <Link
-              href="/cart"
+              href="/profile"
               className="relative flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors"
             >
               <ProfileBadge>
@@ -292,9 +292,12 @@ export function Navbar() {
           {/* right side for tabs*/}
 
           <div className="flex items-center gap-1 flex-shrink-0">
+            <Link href="/profile">
             <ProfileBadge>
+
               <UserIcon />
             </ProfileBadge>
+            </Link>
             <Link href="/cart" className="relative">
               <button className="p-2 rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors cursor-pointer">
                 <IoCartOutline size={22} />
@@ -358,9 +361,11 @@ export function Navbar() {
           <div className="flex gap-4 items-center mr-4">
             <div className="flex gap-3 items-center">
               <span className="text-secondary/90">Account</span>
+              <Link href="/profile">
               <ProfileBadge>
                 <UserIcon className="text-secondary/90" />
               </ProfileBadge>
+              </Link>
             </div>
 
             <Link href="/cart" className="relative">
