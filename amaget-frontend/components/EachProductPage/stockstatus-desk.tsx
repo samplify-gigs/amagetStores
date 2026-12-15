@@ -7,20 +7,7 @@ export function StockStatus({
 }) {
   const isLg = size === "lg";
 
-  if (inStock === null) {
-    return (
-      <div
-        className={`inline-flex items-center gap-2 ${isLg ? "px-3 py-1.5" : ""}`}
-      >
-        <span className="h-2 w-2 rounded-full bg-gray-300 animate-pulse" />
-        <span
-          className={`font-medium text-gray-400 ${isLg ? "text-sm" : "text-[12.5px]"}`}
-        >
-          Checking availability...
-        </span>
-      </div>
-    );
-  }
+  
 
   if (inStock) {
     return (
@@ -47,12 +34,15 @@ export function StockStatus({
   return (
     <div
       className={`inline-flex items-center gap-2 rounded-full ${
-        isLg ? " py-2" : ""
+        isLg ? "bg-orange-50 px-3 py-1.5" : ""
       }`}
     >
-      <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping opacity-75" />
+      <span className="relative flex h-2 w-2">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75" />
+        <span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
+      </span>
       <span
-        className={`font-bold text-orange-600 tracking-wide ${
+        className={`font-bold tracking-wide text-orange-600 ${
           isLg ? "text-sm" : "text-[12.5px]"
         }`}
       >

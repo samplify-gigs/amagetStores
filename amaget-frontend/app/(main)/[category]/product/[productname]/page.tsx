@@ -101,9 +101,7 @@ const ratingBreakdown = [
 
 export default function EachProductPage() {
   const [products, setProducts] = useState<ProductData[] | null>(null);
-  const [inStock, setInStock] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
-  const [isNonStock, setIsNonStock] = useState(true);
   const [retrycount, setRetrycount] = useState(0);
   const [error, setError] = useState(false);
   const { addItem } = useCart();
@@ -130,6 +128,7 @@ export default function EachProductPage() {
   const { productname } = resolveParams;
   const ProductId = productname.split("-").pop();
   const legacyProductId = Number(ProductId);
+  const isNonStock = products?.[0]?.in_stock === false;
 
   useEffect(() => {
     async function fetchProducts() {
@@ -143,8 +142,8 @@ export default function EachProductPage() {
         if (!result.ok) throw new Error(`Request failed with ${result.status}`);
 
         const data = await result.json();
+        console.log("home products:", data);
         setProducts(data.product?.[0] ?? data);
-        setInStock(data.inStock ?? null);
       } catch (err) {
         console.error("couldn't fetch product:", err);
         setError(true);
@@ -218,7 +217,7 @@ export default function EachProductPage() {
             rating={products?.[0].rating}
             reviewCount={products?.[0].reviewCount}
           />
-          <StockStatus inStock={inStock} />
+          <StockStatus inStock={!isNonStock} />
           <NonStockNotice show={isNonStock} />
           <TrustIndicators show={!isNonStock} />
 
@@ -229,17 +228,7 @@ export default function EachProductPage() {
               description={
                 <div className="space-y-4 text-sm leading-relaxed text-gray-500">
                   <p>{products?.[0].description}</p>
-                  <ul className="space-y-2">
-                    {descriptionPoints.map((point) => (
-                      <li
-                        key={point}
-                        className="flex items-center gap-2 text-gray-700"
-                      >
-                        <IoCheckmarkCircle className="h-4 w-4 flex-shrink-0 text-primary" />
-                        {point}
-                      </li>
-                    ))}
-                  </ul>
+                  
                 </div>
               }
               reviews={

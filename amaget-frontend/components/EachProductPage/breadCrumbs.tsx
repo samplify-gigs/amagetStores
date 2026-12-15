@@ -1,58 +1,70 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { IoChevronForward } from "react-icons/io5";
 
-interface BreadcrumbItem {
-  label: string;
-  href?: string;
-}
+type Crumb = { label: string; href: string };
 
-interface BreadCrumbsProps {
-  items: BreadcrumbItem[];
-}
+export function BreadCrumbs({ items }: { items: Crumb[] }) {
+  const listRef = useRef<HTMLOListElement>(null);
 
-export function BreadCrumbs({ items }: BreadCrumbsProps) {
+  // Skip empty labels (your loading state passes "" for the product name)
+  const crumbs = items.filter((item) => item.label);
+
+  // When the trail is longer than the screen, scroll to the end so the
+  // current page is always visible; the person can scroll back left.
+  useEffect(() => {
+    const el = listRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [crumbs.length]);
+
   return (
+    // Same width rules as the product card wrapper:
+    // mx-auto max-w-7xl px-6 lg:px-8 xl:max-w-6xl
     <nav
       aria-label="Breadcrumb"
-      className="bg-secondary p-2 text-sm text-gray-500 sm:px-6 mt-2"
+      className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 xl:max-w-6xl"
     >
-      <div className="lg:px-8 xl:max-w-6xl">
-        <ol
-          className="flex flex-nowrap items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
-        >
-          <li className="shrink-0">
-            <Link href="/" className="hover:text-gray-700">
-              Home
-            </Link>
-          </li>
-
-          {items.map((item, i) => {
-            const isLast = i === items.length - 1;
-
-            return (
-              <li key={item.label} className="flex shrink-0 items-center gap-1.5">
+      <ol
+        ref={listRef}
+        className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap py-3 text-sm text-gray-500 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {crumbs.map((crumb, i) => {
+          const isLast = i === crumbs.length - 1;
+          return (
+            <li
+              key={`${crumb.href}-${i}`}
+              className="flex shrink-0 items-center gap-1.5"
+            >
+              {i > 0 && (
                 <IoChevronForward
-                  className="h-3 w-3 shrink-0 text-gray-300"
                   aria-hidden="true"
+                  className="size-3.5 shrink-0 text-gray-300"
                 />
+              )}
 
-                {isLast || !item.href ? (
-                  <span
-                    aria-current={isLast ? "page" : undefined}
-                    className="text-gray-700"
-                  >
-                    {item.label}
-                  </span>
-                ) : (
-                  <Link href={item.href} className="hover:text-gray-700">
-                    {item.label}
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+              {isLast ? (
+                <span
+                  aria-current="page"
+                  title={crumb.label}
+                  className="block max-w-[16rem] truncate font-medium text-gray-900 sm:max-w-[26rem] lg:max-w-[34rem]"
+                >
+                  {crumb.label}
+                </span>
+              ) : (
+                <Link
+                  href={crumb.href}
+                  title={crumb.label}
+                  className="block max-w-[11rem] truncate transition-colors hover:text-primary sm:max-w-[16rem] lg:max-w-[20rem]"
+                >
+                  {crumb.label}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }

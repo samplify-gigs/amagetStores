@@ -5,6 +5,7 @@ import { QuantityAddToCart } from "./QuantityAddToCart.";
 import { useState } from "react";
 import { StockStatus } from "./stockstatus-desk";
 import { NonStockNotice, TrustIndicators } from "./Productassurance";
+import { PriceFormatter } from "@/Helper-functions/price";
 
 interface ProductDetailsPanelProps {
   name: string;
@@ -29,7 +30,7 @@ export function ProductDetailsPanel({
   onAddToCart,
   isNonStock = false,
 }: ProductDetailsPanelProps) {
-  const [inStock, setInStock] = useState<boolean | null>(false);
+  
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-bold text-gray-900">{name}</h1>
@@ -37,7 +38,7 @@ export function ProductDetailsPanel({
       <div className="mt-3 flex items-baseline gap-3">
         <span className="text-2xl font-bold ">
           {currency}
-          {price.toLocaleString()}
+          {PriceFormatter(price)}
         </span>
         {typeof originalPrice === "number" && (
           <span className="text-lg text-gray-400 line-through">
@@ -57,7 +58,7 @@ export function ProductDetailsPanel({
         </div>
       )}
 
-      <StockStatus inStock={inStock} size="lg" />
+      <StockStatus inStock={!isNonStock} size="lg" />
 
       {/* Non-stock only: sits right above quantity / Add to Cart, like your reference */}
       <NonStockNotice show={isNonStock} />

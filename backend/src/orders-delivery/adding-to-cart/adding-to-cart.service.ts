@@ -125,6 +125,7 @@ export class CartValidationService {
                   p.id,
                   p.name,
                   p.price,
+                  p.in_stock,
                   img.url AS image,
                   nci.quantity
               FROM new_products AS p

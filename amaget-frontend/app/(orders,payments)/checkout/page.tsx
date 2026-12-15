@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IoLockClosedOutline } from "react-icons/io5";
 import { VariableProductConfirmation } from "@/components/checkout/variable-products";
+import { Link } from "lucide-react";
 
 export type CartItems = {
   id: string;
@@ -16,6 +17,7 @@ export type CartItems = {
   price: number;
   image: string;
   quantity: number;
+  in_stock: boolean;
 };
 
 type CartProps = {
@@ -52,37 +54,43 @@ const initialDetails: ShippingDetails = {
 };
 
 export default function CheckoutPage() {
-  const { cart } = useCart();
+  const { cart, loading: cartLoading } = useCart();
   const [details, setDetails] = useState<ShippingDetails>(initialDetails);
   const [cartDetails, setCartDetails] = useState<CartProps>({
     totalItemPrice: 0,
     productData: [],
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [hasVariableProduct, setHasVariableProduct] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+
   const router = useRouter();
 
   const urlHome = process.env.NEXT_PUBLIC_BASEURL;
 
-  useEffect(() => {
-    if (!cart.length) return;
-    const controller = new AbortController();
+  const hasItems = cart.length > 0;
+  const cartBody = JSON.stringify({
+    items: cart.map((item) => ({
+      productId: Number(item.id),
+      quantity: Number(item.quantity),
+    })),
+  });
 
+  useEffect(() => {
+    if (cartLoading || !hasItems) return;
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 15000);
     async function getCart() {
       try {
         const res = await fetch(`${urlHome}/cart-items/insert-into-cart`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            items: cart.map((item) => ({
-              productId: Number(item.id),
-              quantity: Number(item.quantity),
-            })),
-          }),
+          headers: { "Content-Type": "application/json" },
+          body: cartBody,
           credentials: "include",
           signal: controller.signal,
         });
@@ -102,17 +110,29 @@ export default function CheckoutPage() {
         });
         console.log("data received:", data);
       } catch (err) {
-        if ((err as Error).name !== "AbortError") {
-          console.error("failed to send to cart:", err);
-        }
+        if ((err as Error).name === "AbortError" && !timedOut) return;
+        console.error("failed to load checkout:", err);
+        setLoadError(
+          timedOut
+            ? "The server is taking too long to respond."
+            : "We couldn't load your checkout.",
+        );
+      } finally {
+        if (!controller.signal.aborted || timedOut) setLoading(false);
       }
     }
 
     getCart();
 
-    return () => controller.abort();
-  }, [cart, urlHome]);
+    return () => {
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [cartLoading, hasItems, cartBody, urlHome, retryToken, router]);
 
+  const hasVariableProduct = cartDetails.productData.some(
+    (item) => item.in_stock === false,
+  );
   const handleChange =
     (field: keyof ShippingDetails) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -166,7 +186,7 @@ export default function CheckoutPage() {
     // or navigate to your agent-assist page.
   };
 
-  if (loading) {
+  if (loading || cartLoading) {
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center">
         <span className="h-8 w-8 animate-spin rounded-full border-2 border-border/20 border-t-primary" />
@@ -175,6 +195,39 @@ export default function CheckoutPage() {
     );
   }
 
+  {
+    /*if (!hasItems) {
+    return (
+      <main className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-sm text-foreground/70">Your cart is empty.</p>
+        <Link
+          href="/"
+          className="text-sm font-semibold text-primary hover:underline"
+        >
+          Continue shopping
+        </Link>
+      </main>
+    );
+  }*/
+  }
+  if (loadError) {
+    return (
+      <main className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-6 text-center">
+        <p className="text-sm text-foreground/70">{loadError}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoadError(null);
+            setLoading(true);
+            setRetryToken((t) => t + 1);
+          }}
+          className="..."
+        >
+          Try again
+        </button>
+      </main>
+    );
+  }
   return (
     <div className="flex flex-1 flex-col">
       <CheckoutHeader />
