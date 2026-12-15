@@ -8,6 +8,7 @@ import { ShippingForm } from "@/components/checkout/shippingForm";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IoLockClosedOutline } from "react-icons/io5";
+import { VariableProductConfirmation } from "@/components/checkout/variable-products";
 
 export type CartItems = {
   id: string;
@@ -58,8 +59,9 @@ export default function CheckoutPage() {
     productData: [],
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasVariableProduct, setHasVariableProduct] = useState(true);
   const router = useRouter();
 
   const urlHome = process.env.NEXT_PUBLIC_BASEURL;
@@ -159,6 +161,11 @@ export default function CheckoutPage() {
     }
   };
 
+  const handleCompleteWithAgent = () => {
+    // TODO: add your next step here, e.g. open WhatsApp / contact an agent,
+    // or navigate to your agent-assist page.
+  };
+
   if (loading) {
     return (
       <main className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center">
@@ -172,96 +179,106 @@ export default function CheckoutPage() {
     <div className="flex flex-1 flex-col">
       <CheckoutHeader />
 
-      {/* Mobile (<640px) */}
-      <div className="flex-1 sm:hidden">
-        {/** checkout header */}
-        <div className="px-4 pt-4">
-          <h2 className="text-lg font-semibold text-foreground">
-            Checkout{" "}
-            <span className="font-normal text-foreground/45">
-              {cartDetails.productData.length}{" "}
-              {cartDetails.productData.length === 1 ? "item" : "items"}
-            </span>
-          </h2>
-        </div>
+      {hasVariableProduct ? (
+        <VariableProductConfirmation onComplete={handleCompleteWithAgent} />
+      ) : (
+        <>
+          {/* Mobile (<640px) */}
+          <div className="flex-1 sm:hidden">
+            {/** checkout header */}
+            <div className="px-4 pt-4">
+              <h2 className="text-lg font-semibold text-foreground">
+                Checkout{" "}
+                <span className="font-normal text-foreground/45">
+                  {cartDetails.productData.length}{" "}
+                  {cartDetails.productData.length === 1 ? "item" : "items"}
+                </span>
+              </h2>
+            </div>
 
-        <OrderSummaryList
-          items={cartDetails?.productData}
-          className="mt-4 px-4"
-        />
+            <OrderSummaryList
+              items={cartDetails?.productData}
+              className="mt-4 px-4"
+            />
 
-        <div className="mt-6 px-4">
-          <ShippingForm details={details} onChange={handleChange} />
-        </div>
+            <div className="mt-6 px-4">
+              <ShippingForm details={details} onChange={handleChange} />
+            </div>
 
-        <MobileTotalBar
-          total={cartDetails.totalItemPrice}
-          onPlaceOrder={handlePlaceOrder}
-        />
-      </div>
-
-      {/* sm and up */}
-      <div className="mx-auto hidden w-full max-w-2xl flex-1 px-6 sm:block lg:max-w-5xl lg:px-8 xl:max-w-6xl 2xl:max-w-7xl">
-        <h2 className="mt-4 text-2xl font-semibold text-foreground">
-          Checkout{" "}
-          <span className="font-normal text-foreground/45">
-            {cartDetails.productData.length}{" "}
-            {cartDetails.productData.length === 1 ? "item" : "items"}
-          </span>
-        </h2>
-
-        <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-12 mb-2">
-          <div className="min-w-0 space-y-8">
-            <section className="rounded-2xl border border-border/15 bg-card p-6 lg:p-8">
-              <h3 className="text-sm font-semibold text-foreground">
-                Shipping details
-              </h3>
-              <div className="mt-5">
-                <ShippingForm details={details} onChange={handleChange} />
-              </div>
-            </section>
+            <MobileTotalBar
+              total={cartDetails.totalItemPrice}
+              onPlaceOrder={handlePlaceOrder}
+            />
           </div>
 
-          <div className="lg:sticky lg:top-24 lg:self-start mb-2">
-            <div className="rounded-2xl border border-border/15 bg-card p-6">
-              <h3 className="text-sm font-semibold text-foreground">
-                Order summary
-              </h3>
-              <OrderSummaryList
-                items={cartDetails.productData}
-                className="mt-4"
-                compact
-              />
+          {/* sm and up */}
+          <div className="mx-auto hidden w-full max-w-2xl flex-1 px-6 sm:block lg:max-w-5xl lg:px-8 xl:max-w-6xl 2xl:max-w-7xl">
+            <h2 className="mt-4 text-2xl font-semibold text-foreground">
+              Checkout{" "}
+              <span className="font-normal text-foreground/45">
+                {cartDetails.productData.length}{" "}
+                {cartDetails.productData.length === 1 ? "item" : "items"}
+              </span>
+            </h2>
 
-              <div className="mt-5 space-y-2 border-t border-border/15 pt-4 text-sm">
-                <div className="flex justify-between text-foreground/60">
-                  <span>Subtotal</span>
-                  <span>₦{cartDetails.totalItemPrice.toLocaleString()}</span>
-                </div>
-                {/*<div className="flex justify-between text-foreground/60">
+            <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_380px] xl:gap-12 mb-2">
+              <div className="min-w-0 space-y-8">
+                <section className="rounded-2xl border border-border/15 bg-card p-6 lg:p-8">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Shipping details
+                  </h3>
+                  <div className="mt-5">
+                    <ShippingForm details={details} onChange={handleChange} />
+                  </div>
+                </section>
+              </div>
+
+              <div className="lg:sticky lg:top-24 lg:self-start mb-2">
+                <div className="rounded-2xl border border-border/15 bg-card p-6">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Order summary
+                  </h3>
+                  <OrderSummaryList
+                    items={cartDetails.productData}
+                    className="mt-4"
+                    compact
+                  />
+
+                  <div className="mt-5 space-y-2 border-t border-border/15 pt-4 text-sm">
+                    <div className="flex justify-between text-foreground/60">
+                      <span>Subtotal</span>
+                      <span>
+                        ₦{cartDetails.totalItemPrice.toLocaleString()}
+                      </span>
+                    </div>
+                    {/*<div className="flex justify-between text-foreground/60">
                   <span>Delivery</span>
                   <span></span>
                 </div>*/}
-                <div className="flex justify-between pt-2 text-base font-semibold text-foreground">
-                  <span>Total</span>
-                  <span>${cartDetails.totalItemPrice.toLocaleString()}</span>
+                    <div className="flex justify-between pt-2 text-base font-semibold text-foreground">
+                      <span>Total</span>
+                      <span>
+                        ${cartDetails.totalItemPrice.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={handlePlaceOrder}
+                    className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-semibold text-secondary transition-transform active:scale-[0.98]"
+                  >
+                    <IoLockClosedOutline className="h-4 w-4" />
+                    Place order
+                  </button>
+                  <p className="mt-3 text-center text-xs text-foreground/40">
+                    You won&apos;t be charged until your order is confirmed.
+                  </p>
                 </div>
               </div>
-
-              <button
-                onClick={handlePlaceOrder}
-                className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-semibold text-secondary transition-transform active:scale-[0.98]"
-              >
-                <IoLockClosedOutline className="h-4 w-4" />
-                Place order
-              </button>
-              <p className="mt-3 text-center text-xs text-foreground/40">
-                You won&apos;t be charged until your order is confirmed.
-              </p>
             </div>
           </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

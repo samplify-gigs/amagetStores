@@ -29,6 +29,10 @@ import { MobileProductSkeleton } from "@/components/EachProductPage/loading-stat
 import { DesktopProductSkeleton } from "@/components/EachProductPage/loading-states/desktop-skeleton";
 import { formatCategoryLabel } from "@/Helper-functions/productPage";
 import { useCart } from "@/components-utils/cart/items-to-cart";
+import {
+  NonStockNotice,
+  TrustIndicators,
+} from "@/components/EachProductPage/Productassurance";
 
 type ProductData = {
   id: number;
@@ -99,10 +103,10 @@ export default function EachProductPage() {
   const [products, setProducts] = useState<ProductData[] | null>(null);
   const [inStock, setInStock] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isNonStock, setIsNonStock] = useState(true);
   const [retrycount, setRetrycount] = useState(0);
   const [error, setError] = useState(false);
-  const {  addItem } =
-    useCart();
+  const { addItem } = useCart();
 
   const handleAddToCart = (qty: number) => {
     const product = products?.[0];
@@ -215,6 +219,8 @@ export default function EachProductPage() {
             reviewCount={products?.[0].reviewCount}
           />
           <StockStatus inStock={inStock} />
+          <NonStockNotice show={isNonStock} />
+          <TrustIndicators show={!isNonStock} />
 
           <div className="mt-1">
             <ProductTabs
@@ -262,6 +268,7 @@ export default function EachProductPage() {
               <ProductDetailsPanel
                 name={products?.[0].name}
                 price={products?.[0].price}
+                isNonStock={isNonStock}
                 originalPrice={products?.[0].originalPrice}
                 currency={products?.[0].currency}
                 rating={products?.[0].rating}

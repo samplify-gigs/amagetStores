@@ -4,6 +4,7 @@ import { IoStar } from "react-icons/io5";
 import { QuantityAddToCart } from "./QuantityAddToCart.";
 import { useState } from "react";
 import { StockStatus } from "./stockstatus-desk";
+import { NonStockNotice, TrustIndicators } from "./Productassurance";
 
 interface ProductDetailsPanelProps {
   name: string;
@@ -15,16 +16,18 @@ interface ProductDetailsPanelProps {
   features: { icon: React.ReactNode; label: string }[];
   trustBadges: { icon: React.ReactNode; label: string; sublabel: string }[];
   onAddToCart: (quantity: number) => void;
+  isNonStock: boolean;
 }
 
 export function ProductDetailsPanel({
   name,
   price,
   originalPrice,
-  currency = "$",
+  currency = "₦",
   rating,
   reviewCount,
   onAddToCart,
+  isNonStock = false,
 }: ProductDetailsPanelProps) {
   const [inStock, setInStock] = useState<boolean | null>(false);
   return (
@@ -56,9 +59,15 @@ export function ProductDetailsPanel({
 
       <StockStatus inStock={inStock} size="lg" />
 
+      {/* Non-stock only: sits right above quantity / Add to Cart, like your reference */}
+      <NonStockNotice show={isNonStock} />
+
       <div className="mt-6 border-t border-gray-100 pt-6">
         <QuantityAddToCart onAddToCart={onAddToCart} />
       </div>
+
+      {/* Normal stock only: fills the space below Add to Cart */}
+      <TrustIndicators show={!isNonStock} />
     </div>
   );
 }
