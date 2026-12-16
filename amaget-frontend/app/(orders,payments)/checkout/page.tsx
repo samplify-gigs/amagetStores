@@ -39,7 +39,7 @@ export interface ShippingDetails {
   city: string;
   state: string;
   postalCode: string;
-  country: "Nigeria";
+  country: string;
   notes: string;
 }
 
