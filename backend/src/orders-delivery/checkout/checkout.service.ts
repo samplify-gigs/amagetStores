@@ -27,7 +27,17 @@ export class CheckoutService {
 
   async CheckoutDetails(body: CheckoutDto, userSub: string) {
     const client = await this.db.connect();
-    const { name, email, phoneNo } = body;
+    const {
+      name,
+      email,
+      phoneNo,
+      addressLine1,
+      addressLine2,
+      city,
+      state,
+      postalCode,
+      country,
+    } = body;
     const userId = userSub;
 
     function generateOrderNoSuffix(length = 8) {
@@ -96,20 +106,45 @@ export class CheckoutService {
             user_id,
             customer_name,
             customer_email,
-            customer_phone
+            customer_phone, 
+            address_line1,
+            address_line2,
+            city,
+            state,
+            postal_code,
+            country
           )
-          VALUES ($1, $2, $3, $4, $5)
+          VALUES ($1, $2, $3, $4, $5,$6,$7,$8,$9,$10, $11)
 
           ON CONFLICT (user_id) WHERE status = 'pending'
           DO UPDATE SET
             customer_name = EXCLUDED.customer_name,
             customer_email = EXCLUDED.customer_email,
             customer_phone = EXCLUDED.customer_phone,
-            updated_at = NOW()
+            address_line1  = EXCLUDED.address_line1,
+            address_line2  = EXCLUDED.address_line2,
+            city           = EXCLUDED.city,
+            state          = EXCLUDED.state,
+            postal_code    = EXCLUDED.postal_code,
+            country        = EXCLUDED.country,
+            updated_at     = NOW()
+
 
           RETURNING id
         `,
-        [orderNumber, userId, name, email, phoneNo],
+        [
+          orderNumber,
+          userId,
+          name,
+          email,
+          phoneNo,
+          addressLine1,
+          addressLine2 ?? null,
+          city,
+          state,
+          postalCode ?? null,
+          country,
+        ],
       );
 
       // confirming it was really sent to order

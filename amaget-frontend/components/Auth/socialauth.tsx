@@ -1,11 +1,13 @@
-""
+"use client";
 import { GoogleLogin } from "@react-oauth/google";
+import { useRouter } from "next/navigation";
 
 export default function SocialAuth({
   action,
 }: {
   action: "Sign in" | "Sign up";
 }) {
+  const router = useRouter();
   return (
     <div>
       <div className="flex items-center gap-4 text-sm text-foreground/60">
@@ -38,6 +40,7 @@ export default function SocialAuth({
               );
 
               const data = await res.json();
+              router.push("/");
 
               console.log(data);
             } catch (error) {

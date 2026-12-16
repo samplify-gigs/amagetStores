@@ -57,6 +57,7 @@ export default function LoginPage() {
       if (!res.ok) {
         throw new Error(data.message || "Registration failed");
       }
+      
 
       router.push("/");
     } catch (error) {

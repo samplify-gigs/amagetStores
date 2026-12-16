@@ -7,9 +7,14 @@ import { OrderSummaryList } from "@/components/checkout/ordersummary";
 import { ShippingForm } from "@/components/checkout/shippingForm";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { IoLockClosedOutline } from "react-icons/io5";
+import { IoAlertCircleOutline, IoLockClosedOutline } from "react-icons/io5";
 import { VariableProductConfirmation } from "@/components/checkout/variable-products";
-import { Link } from "lucide-react";
+import {
+  validateDetails,
+  validateField,
+  sanitizeDetails,
+  type FieldErrors,
+} from "@/lib/checkout-validate";
 
 export type CartItems = {
   id: string;
@@ -34,9 +39,11 @@ export interface ShippingDetails {
   city: string;
   state: string;
   postalCode: string;
-  country: string;
+  country: "Nigeria";
   notes: string;
 }
+
+type FieldEl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 export type PaymentMethod = "card" | "delivery" | "samplify_pay";
 
@@ -53,6 +60,19 @@ const initialDetails: ShippingDetails = {
   notes: "",
 };
 
+function ErrorBanner({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2.5 text-sm text-red-600 dark:text-red-400"
+    >
+      <IoAlertCircleOutline className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{message}</span>
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
   const { cart, loading: cartLoading } = useCart();
   const [details, setDetails] = useState<ShippingDetails>(initialDetails);
@@ -64,6 +84,8 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const router = useRouter();
 
@@ -76,6 +98,7 @@ export default function CheckoutPage() {
       quantity: Number(item.quantity),
     })),
   });
+  console.log("checkout details:", details);
 
   useEffect(() => {
     if (cartLoading || !hasItems) return;
@@ -134,47 +157,88 @@ export default function CheckoutPage() {
     (item) => item.in_stock === false,
   );
   const handleChange =
-    (field: keyof ShippingDetails) =>
-    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      setDetails((prev) => ({ ...prev, [field]: e.target.value }));
+    (field: keyof ShippingDetails) => (e: React.ChangeEvent<FieldEl>) => {
+      const value = e.target.value;
+      setDetails((prev) => ({ ...prev, [field]: value }));
+      if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
+      if (submitError) setSubmitError(null);
     };
 
-  console.log("cart items received:", cartDetails);
+  const handleBlur =
+    (field: keyof ShippingDetails) => (e: React.FocusEvent<FieldEl>) => {
+      const msg = validateField(field, e.target.value);
+      setErrors((prev) => ({ ...prev, [field]: msg }));
+    };
 
   const handlePlaceOrder = async () => {
     if (isSubmitting) return;
+    if (
+      cartDetails.productData.length === 0 ||
+      cartDetails.totalItemPrice <= 0
+    ) {
+      setSubmitError(
+        "Your cart is empty or invalid. Please go back and add items.",
+      );
+      return;
+    }
+
+    const clean = sanitizeDetails(details);
+    const fieldErrors = validateDetails(clean);
+    setErrors(fieldErrors);
+
+    const firstInvalid = Object.keys(fieldErrors)[0];
+    if (firstInvalid) {
+      setSubmitError("Please fix the highlighted fields.");
+      const el = document.getElementById(`field-${firstInvalid}`);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus({ preventScroll: true });
+      return;
+    }
+
     setIsSubmitting(true);
-    setError(null);
+    setSubmitError(null);
 
     try {
       const res = await fetch(`${urlHome}/checkout/checkout-validate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: details.fullName,
-          email: details.email,
-          phoneNo: details.phone,
+          name: clean.fullName,
+          email: clean.email,
+          phoneNo: clean.phone,
+          addressLine1: clean.addressLine1,
+          addressLine2: clean.addressLine2,
+          city: clean.city,
+          state: clean.state,
+          postalCode: clean.postalCode,
+          country: clean.country,
         }),
         credentials: "include",
       });
 
-      const data = await res.json();
-
       if (res.status === 401) {
         router.push("/login");
-      }
-      if (!res.ok) {
-        throw new Error(data?.message ?? `HTTP ${res.status}`);
+        return;
       }
 
-      console.log("order data:", data);
+      const data = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        if (data?.errors && typeof data.errors === "object") {
+          setErrors((prev) => ({ ...prev, ...data.errors }));
+        }
+        throw new Error(data?.message ?? `Request failed (${res.status})`);
+      }
+
       router.push("/order");
     } catch (err) {
-      console.error("failed to add to order", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong. Please try again.",
+      console.error("failed to place order", err);
+      setSubmitError(
+        err instanceof TypeError
+          ? "Network error. Check your connection and try again."
+          : err instanceof Error
+            ? err.message
+            : "Something went wrong. Please try again.",
       );
     } finally {
       setIsSubmitting(false);
@@ -255,8 +319,15 @@ export default function CheckoutPage() {
             />
 
             <div className="mt-6 px-4">
-              <ShippingForm details={details} onChange={handleChange} />
+              <ShippingForm
+                details={details}
+                onChange={handleChange}
+                onBlur={handleBlur}
+                errors={errors}
+              />
             </div>
+
+            <ErrorBanner message={submitError} />
 
             <MobileTotalBar
               total={cartDetails.totalItemPrice}
@@ -281,7 +352,12 @@ export default function CheckoutPage() {
                     Shipping details
                   </h3>
                   <div className="mt-5">
-                    <ShippingForm details={details} onChange={handleChange} />
+                    <ShippingForm
+                      details={details}
+                      onChange={handleChange}
+                      onBlur={handleBlur}
+                      errors={errors}
+                    />
                   </div>
                 </section>
               </div>
@@ -311,17 +387,22 @@ export default function CheckoutPage() {
                     <div className="flex justify-between pt-2 text-base font-semibold text-foreground">
                       <span>Total</span>
                       <span>
-                        ${cartDetails.totalItemPrice.toLocaleString()}
+                        ₦{cartDetails.totalItemPrice.toLocaleString()}
                       </span>
                     </div>
                   </div>
-
+                  <ErrorBanner message={submitError} />
                   <button
                     onClick={handlePlaceOrder}
-                    className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-semibold text-secondary transition-transform active:scale-[0.98]"
+                    disabled={isSubmitting}
+                    className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary py-3.5 text-sm font-semibold text-secondary transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    <IoLockClosedOutline className="h-4 w-4" />
-                    Place order
+                    {isSubmitting ? (
+                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-secondary/30 border-t-secondary" />
+                    ) : (
+                      <IoLockClosedOutline className="h-4 w-4" />
+                    )}
+                    {isSubmitting ? "Placing order…" : "Place order"}
                   </button>
                   <p className="mt-3 text-center text-xs text-foreground/40">
                     You won&apos;t be charged until your order is confirmed.

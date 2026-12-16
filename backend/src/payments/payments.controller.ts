@@ -31,6 +31,7 @@ export class PaymentController {
     @Req() req: AuthenticatedRequest,
   ) {
     const userId = req.user!.sub;
+    console.log('payment dto:', dto);
     return this.paymentService.createOrder(userId, dto);
   }
 
@@ -52,7 +53,7 @@ export class PaymentController {
   ) {
     const userId = req.user!.sub;
     const { reference } = Body;
-    
+
     return this.paymentService.displayOrderDetails(userId, reference);
   }
 }
