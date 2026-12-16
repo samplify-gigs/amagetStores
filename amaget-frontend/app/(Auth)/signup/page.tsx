@@ -131,7 +131,7 @@ export default function SignUpPage() {
 
       <div className="mt-8">
        
-        <SocialAuth action="Sign up" text="signup_with" />
+        <SocialAuth action="Sign up" />
          
       </div>
 
