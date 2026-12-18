@@ -1,0 +1,10 @@
+
+POST http://localhost:8080/cart-items/insert-into-cart
+Content-Type: application/json
+Authorization: Bearer <your-token>
+
+{
+  "items": [
+    { "productId": 29411, "quantity": 7 }
+  ]
+}

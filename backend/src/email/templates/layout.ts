@@ -159,3 +159,73 @@ export function heading(title: string, lead?: string) {
     </h1>
     ${lead ? `<p class="lead" style="margin:0 0 28px;font-size:16px;line-height:1.7;text-align:center;color:${brand.body};">${lead}</p>` : ''}`;
 }
+
+/** Small coloured status pill shown above the heading */
+export function badge(label: string, color: string, bg: string) {
+  return `
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 18px;">
+    <tr>
+      <td style="background-color:${bg};color:${color};font-size:12px;font-weight:700;letter-spacing:.06em;
+                 text-transform:uppercase;padding:7px 14px;border-radius:999px;">
+        ${escapeHtml(label)}
+      </td>
+    </tr>
+  </table>`;
+}
+
+/** Titled card of label/value rows. Values are escaped here. */
+export function detailsCard(title: string, rows: Array<[string, string]>) {
+  const body = rows
+    .map(
+      ([k, v], i) => `
+      <tr>
+        <td style="padding:11px 0;${i ? `border-top:1px solid ${brand.line};` : ''}font-size:13px;color:${brand.muted};width:40%;vertical-align:top;">
+          ${escapeHtml(k)}
+        </td>
+        <td align="right" style="padding:11px 0;${i ? `border-top:1px solid ${brand.line};` : ''}font-size:14px;font-weight:600;color:${brand.ink};text-align:right;word-break:break-word;">
+          ${escapeHtml(v)}
+        </td>
+      </tr>`,
+    )
+    .join('');
+
+  return `
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"
+         style="background-color:#f9fafb;border:1px solid ${brand.line};border-radius:12px;">
+    <tr>
+      <td class="box" style="padding:20px 22px;">
+        <p style="margin:0 0 6px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${brand.muted};">
+          ${escapeHtml(title)}
+        </p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${body}</table>
+      </td>
+    </tr>
+  </table>`;
+}
+
+/** Plain paragraph used between blocks */
+export function paragraph(
+  html: string,
+  opts: { center?: boolean; muted?: boolean } = {},
+) {
+  return `<p style="margin:20px 0 0;font-size:14px;line-height:1.7;text-align:${opts.center === false ? 'left' : 'center'};color:${opts.muted ? brand.muted : brand.body};">${html}</p>`;
+}
+
+/** Soft notice box (amber for warnings) */
+export function notice(inner: string, tone: 'warn' | 'info' = 'info') {
+  const bg = tone === 'warn' ? '#fffbeb' : brand.tint;
+  const border = tone === 'warn' ? '#fde68a' : '#fecdd3';
+  return `
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;">
+    <tr>
+      <td style="background-color:${bg};border:1px solid ${border};border-radius:12px;padding:16px 18px;
+                 font-size:14px;line-height:1.7;color:${brand.body};">
+        ${inner}
+      </td>
+    </tr>
+  </table>`;
+}
+
+/** Spacer */
+export const gap = (px = 24) =>
+  `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"><tr><td height="${px}" style="height:${px}px;line-height:${px}px;font-size:0;">&nbsp;</td></tr></table>`;
