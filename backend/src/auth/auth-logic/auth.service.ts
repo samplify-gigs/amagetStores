@@ -5,6 +5,8 @@ import {
   BadRequestException,
   Inject,
   ForbiddenException,
+  HttpException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { randomBytes, createHash } from 'crypto';
 import { JwtService } from '@nestjs/jwt';
@@ -37,7 +39,6 @@ export class AuthService {
   async register(dto: RegisterDto) {
     // 1. Check if email already exists
     const existingUser = await this.usersRepository.findByEmail(dto.email);
-
     if (existingUser) {
       throw new ConflictException('Email already registered');
     }
@@ -54,27 +55,51 @@ export class AuthService {
     // 5. Set token expiry to 15 minutes
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-    // 6. Create user and save verification token
-    const user = await this.usersRepository.createUser(
-      dto.first_name,
-      dto.last_name,
-      dto.email,
-      hashedPassword,
-      tokenHash,
-      expiresAt,
-    );
-
-    // 7. Generate verification URL
+    // 6. Generate verification URL (moved up, it doesn't need the user)
     const verifyUrl = `${process.env.FRONTEND_URL}/verify-acct?token=${encodeURIComponent(verifyToken)}`;
 
-    // 8. Send welcome email
-    await this.emailService.welcomeUserEmail(user.email, verifyUrl);
+    const client = await this.db.connect();
 
-    return {
-      message:
-        'Registration successful. Please check your email to verify your account.',
-      user,
-    };
+    try {
+      await client.query('BEGIN');
+
+      // 7. user inside the transaction
+      const user = await this.usersRepository.createUser(
+        client,
+        dto.first_name,
+        dto.last_name,
+        dto.email,
+        hashedPassword,
+        tokenHash,
+        expiresAt,
+      );
+
+      // 8. Send email BEFORE commit. If it throws, nothing is saved.
+      await this.emailService.welcomeUserEmail(user.email, verifyUrl);
+
+      // 9. Only now save the user
+      await client.query('COMMIT');
+
+      return {
+        message:
+          'Registration successful. Please check your email to verify your account.',
+        user,
+      };
+    } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => undefined);
+
+      if (err?.code === '23505') {
+        throw new ConflictException('Email already registered');
+      }
+      if (err instanceof HttpException) throw err;
+
+      console.error('Registration failed:', err);
+      throw new InternalServerErrorException(
+        'Registration failed. Please try again.',
+      );
+    } finally {
+      client.release();
+    }
   }
 
   //login

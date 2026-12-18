@@ -5,7 +5,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import { Role, User } from './users';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 
 interface UserRow {
   id: string;
@@ -36,6 +36,7 @@ export class UsersRepository {
 
   // CREATE USER
   async createUser(
+    client: PoolClient,
     first_name: string,
     last_name: string,
     email: string,
@@ -44,17 +45,17 @@ export class UsersRepository {
     verify_token_expires_at: Date,
   ) {
     try {
-      const result = await this.db.query<UserReturnRow>(
+      const result = await client.query<UserReturnRow>(
         `INSERT INTO new_users (
-        first_name,
-        last_name,
-        email,
-        password_hash,
-        verify_token_hash,
-        verify_token_expires_at
-      )
-      VALUES ($1, $2, $3, $4, $5, $6)
-      RETURNING id, first_name, last_name, email, email_verified, role`,
+            first_name,
+            last_name,
+            email,
+            password_hash,
+            verify_token_hash,
+            verify_token_expires_at
+          )
+          VALUES ($1, $2, $3, $4, $5, $6)
+          RETURNING id, first_name, last_name, email, email_verified, role`,
         [
           first_name,
           last_name,
