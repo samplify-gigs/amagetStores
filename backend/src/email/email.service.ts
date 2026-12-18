@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Resend } from 'resend';
 import { OrderItem } from 'src/payments/payments.service';
+import { welcomeTemplate } from './templates/welcome';
 
 @Injectable()
 export class EmailService {
@@ -17,219 +18,27 @@ export class EmailService {
   }
 
   //sign up welcome and verify email
-  async welcomeUserEmail(to: string, verifyUrl: string) {
+
+  private async send(
+    to: string,
+    tpl: { subject: string; html: string; text: string },
+  ) {
     const { error } = await this.resend.emails.send({
       from: process.env.EMAIL_FROM!,
       to,
-      subject: 'Welcome to Amaget! Verify Your Account',
-      html: `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-          <meta name="color-scheme" content="light" />
-          <meta name="supported-color-schemes" content="light" />
-          <title>Welcome to Amaget</title>
-        </head>
-
-        <body style="
-          margin: 0;
-          padding: 0;
-          background-color: #f3f4f6;
-          font-family: Arial, Helvetica, sans-serif;
-          color: #111927;
-        ">
-
-          <table role="presentation" width="100%" cellspacing="0"
-            cellpadding="0" border="0" style="background-color: #f3f4f6;">
-            <tr>
-              <td align="center" style="padding: 35px 15px;">
-
-                <table role="presentation" width="100%" cellspacing="0"
-                  cellpadding="0" border="0"
-                  style="max-width: 560px; background-color: #ffffff;
-                  border-radius: 12px; overflow: hidden;">
-
-                  <!-- Logo -->
-                  <tr>
-                    <td align="center" style="padding: 30px 20px 20px;">
-                      <img
-                        src="https://amaget.com/images/Amaget-Logo-Optimized.png"
-                        alt="Amaget"
-                        width="145"
-                        style="display: block; width: 145px;
-                        max-width: 100%; height: auto; border: 0;"
-                      />
-                    </td>
-                  </tr>
-
-                  <!-- Divider -->
-                  <tr>
-                    <td style="padding: 0 30px;">
-                      <div style="border-top: 1px solid #e5e7eb;"></div>
-                    </td>
-                  </tr>
-
-                  <!-- Main Content -->
-                  <tr>
-                    <td style="padding: 35px 30px 15px;">
-
-                      <h1 style="
-                        margin: 0 0 12px;
-                        font-size: 26px;
-                        line-height: 1.3;
-                        text-align: center;
-                        color: #111927;
-                      ">
-                        Welcome to Amaget!
-                      </h1>
-
-                      <p style="
-                        margin: 0;
-                        font-size: 15px;
-                        line-height: 1.7;
-                        text-align: center;
-                        color: #4b5563;
-                      ">
-                        We're glad to have you here. You're just one step
-                        away from enjoying a better shopping experience
-                        with Amaget.
-                      </p>
-
-                    </td>
-                  </tr>
-
-                  <!-- Verification Section -->
-                  <tr>
-                    <td style="padding: 20px 30px 30px;">
-
-                      <table role="presentation" width="100%"
-                        cellspacing="0" cellpadding="0" border="0"
-                        style="background-color: #fff1f5; border-radius: 10px;">
-
-                        <tr>
-                          <td align="center" style="padding: 25px 20px;">
-
-                            <h2 style="
-                              margin: 0 0 10px;
-                              font-size: 18px;
-                              color: #111927;
-                            ">
-                              Verify your email address
-                            </h2>
-
-                            <p style="
-                              margin: 0 0 22px;
-                              font-size: 14px;
-                              line-height: 1.6;
-                              color: #4b5563;
-                            ">
-                              Confirm your email address to activate
-                              your Amaget account.
-                            </p>
-
-                            <table role="presentation" cellspacing="0"
-                              cellpadding="0" border="0">
-                              <tr>
-                                <td align="center" bgcolor="#fc0056"
-                                  style="border-radius: 7px;">
-                                  <a href="${verifyUrl}"
-                                    style="
-                                      display: inline-block;
-                                      padding: 14px 28px;
-                                      color: #ffffff;
-                                      font-size: 15px;
-                                      font-weight: bold;
-                                      text-decoration: none;
-                                      border-radius: 7px;
-                                    ">
-                                    Verify My Account
-                                  </a>
-                                </td>
-                              </tr>
-                            </table>
-
-                          </td>
-                        </tr>
-                      </table>
-
-                    </td>
-                  </tr>
-
-                  <!-- Expiry -->
-                  <tr>
-                    <td align="center" style="padding: 0 30px 25px;">
-                      <p style="
-                        margin: 0;
-                        font-size: 13px;
-                        line-height: 1.6;
-                        color: #6b7280;
-                      ">
-                        This verification link expires in
-                        <strong>15 minutes.</strong>
-                      </p>
-                    </td>
-                  </tr>
-
-                  <!-- Footer -->
-                  <tr>
-                    <td style="
-                      padding: 22px 30px;
-                      background-color: #f9fafb;
-                      border-top: 1px solid #e5e7eb;
-                    ">
-
-                      <p style="
-                        margin: 0 0 15px;
-                        font-size: 12px;
-                        line-height: 1.7;
-                        text-align: center;
-                        color: #6b7280;
-                      ">
-                        If you didn't create an account with Amaget,
-                        you can safely ignore this email.
-                      </p>
-
-                      <p style="
-                        margin: 0;
-                        font-size: 13px;
-                        font-weight: bold;
-                        text-align: center;
-                        color: #111927;
-                      ">
-                        Amaget – Your Trusted Gadget Plug.
-                      </p>
-
-                    </td>
-                  </tr>
-
-                </table>
-
-                <!-- Copyright -->
-                <p style="
-                  margin: 20px 0 0;
-                  font-size: 11px;
-                  color: #9ca3af;
-                  text-align: center;
-                ">
-                  © Amaget Store. All rights reserved.
-                </p>
-
-              </td>
-            </tr>
-          </table>
-
-        </body>
-      </html>
-    `,
+      subject: tpl.subject,
+      html: tpl.html,
+      text: tpl.text, // plain-text fallback improves spam scoring
     });
-
     if (error) {
       console.error('Resend error:', error);
       throw new Error(error.message);
     }
   }
 
+  async welcomeUserEmail(to: string, verifyUrl: string) {
+    await this.send(to, welcomeTemplate(verifyUrl));
+  }
   //password reset email
   async sendPasswordResetEmail(to: string, resetUrl: string) {
     const { error } = await this.resend.emails.send({

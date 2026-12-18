@@ -51,6 +51,7 @@ export class AuthController {
     @Body(new ZodValidationPipe(registerSchema))
     body: RegisterDto,
   ) {
+    console.log('register details:', body);
     const result = await this.authService.register(body);
 
     return {

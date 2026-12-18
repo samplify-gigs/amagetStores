@@ -14,6 +14,7 @@ async function bootstrap() {
     }),
   );
   const config = app.get(ConfigService);
+
   const originURL = config.get<string>('BASE_URL');
 
   app.enableCors({
