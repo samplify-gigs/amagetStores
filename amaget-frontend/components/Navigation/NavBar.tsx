@@ -19,8 +19,10 @@ import { IoLogOutOutline } from "react-icons/io5";
 import { useAuth } from "@/components/Auth/context/AuthContext";
 
 type Products = {
-  id: string;
+  legacy_product_id: number | string;
   name: string;
+  slug?: string;
+  cat_name?: string;
 };
 
 function ProfileBadge({ children }: { children: React.ReactNode }) {
@@ -113,6 +115,12 @@ export function Navbar() {
   const baseUrl = process.env.NEXT_PUBLIC_BASEURL;
   const items = cart;
 
+  const closeSearch = () => {
+    setSearchInput("");
+    setSearchStatus("idle");
+    setSearchData([]);
+  };
+
   const handlesearch = (value: string) => {
     setSearchInput(value);
   };
@@ -135,7 +143,11 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (!debouncedValue.trim()) return;
+    if (!debouncedValue.trim()) {
+      setSearchStatus("idle");
+      setSearchData([]);
+      return;
+    }
     const controller = new AbortController();
     async function fetchSearchedItems() {
       setSearchStatus("loading");
@@ -162,6 +174,7 @@ export function Navbar() {
         }
 
         setSearchData(data);
+        console.log("search data results", data);
         setSearchStatus("success");
       } catch (err) {
         if ((err as any).name === "AbortError") return;
@@ -251,11 +264,12 @@ export function Navbar() {
               value={searchInput}
               onChange={(value) => handlesearch(value)}
             />
-            {debouncedValue.trim() && (
+            {searchInput.trim() && (
               <SearchDropDown
-                query={debouncedValue}
+                query={searchInput}
                 products={searchData}
                 status={searchStatus}
+                onSelect={closeSearch}
               />
             )}
           </div>
@@ -280,11 +294,12 @@ export function Navbar() {
               onChange={(value) => handlesearch(value)}
             />
 
-            {debouncedValue.trim() && (
+            {searchInput.trim() && (
               <SearchDropDown
-                query={debouncedValue}
+                query={searchInput}
                 products={searchData}
                 status={searchStatus}
+                onSelect={closeSearch}
               />
             )}
           </div>
@@ -293,10 +308,9 @@ export function Navbar() {
 
           <div className="flex items-center gap-1 flex-shrink-0">
             <Link href="/profile">
-            <ProfileBadge>
-
-              <UserIcon />
-            </ProfileBadge>
+              <ProfileBadge>
+                <UserIcon />
+              </ProfileBadge>
             </Link>
             <Link href="/cart" className="relative">
               <button className="p-2 rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors cursor-pointer">
@@ -347,11 +361,12 @@ export function Navbar() {
               Search
             </div>
 
-            {debouncedValue.trim() && (
+            {searchInput.trim() && (
               <SearchDropDown
-                query={debouncedValue}
+                query={searchInput}
                 products={searchData}
                 status={searchStatus}
+                onSelect={closeSearch}
               />
             )}
           </div>
@@ -362,9 +377,9 @@ export function Navbar() {
             <div className="flex gap-3 items-center">
               <span className="text-secondary/90">Account</span>
               <Link href="/profile">
-              <ProfileBadge>
-                <UserIcon className="text-secondary/90" />
-              </ProfileBadge>
+                <ProfileBadge>
+                  <UserIcon className="text-secondary/90" />
+                </ProfileBadge>
               </Link>
             </div>
 

@@ -5,6 +5,7 @@ import { welcomeTemplate } from './templates/welcome';
 import { passwordResetTemplate } from './templates/auth';
 import {
   failedOrderTemplate,
+  logisticsOrderTemplate,
   orderConfirmationTemplate,
   pendingOrderTemplate,
 } from './templates/order';
