@@ -39,12 +39,12 @@ export function OrderSummaryList({
               {item.name}
             </p>
             <p className="mt-0.5 text-xs text-foreground/45">
-              ₦{PriceFormatter(item.price)} each
+              ₦{item.price.toLocaleString()} each
             </p>
           </div>
 
           <p className="flex-shrink-0 text-sm font-semibold text-foreground">
-            ₦{PriceFormatter(item.price * item.quantity)}
+            ₦{(item.price * item.quantity).toLocaleString()}
           </p>
         </div>
       ))}

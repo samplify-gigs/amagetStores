@@ -18,6 +18,8 @@ export default function LoginPage() {
   const url = process.env.NEXT_PUBLIC_BASEURL;
   const router = useRouter();
 
+  console.log("login details:", email, password);
+
   // Checks the inputs and returns a message for each one that is wrong.
   function validate() {
     const found: Record<string, string> = {};
@@ -57,7 +59,6 @@ export default function LoginPage() {
       if (!res.ok) {
         throw new Error(data.message || "Registration failed");
       }
-      
 
       router.push("/");
     } catch (error) {

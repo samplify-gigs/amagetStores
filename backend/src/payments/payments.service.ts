@@ -82,8 +82,6 @@ export interface OrderItem {
   unit_price: string | number;
 }
 
-
-
 interface PaystackResponseProps {
   status: boolean;
   message: string;
@@ -148,6 +146,8 @@ export interface DisplayOrderProps {
   updated_at: Date;
 }
 
+const USD_TO_NGN = Number(process.env.USD_TO_NGN ?? 1400);
+
 @Injectable()
 export class PaymentService {
   private readonly secretKey: string;
@@ -199,33 +199,43 @@ export class PaymentService {
       // 2. Retrieve cart items and actual product details
       const itemsResult = await client.query<ItemsResultProps>(
         `SELECT
-         ci.product_id,
-         ci.quantity,
-         p.name  AS product_name,
-         p.price AS unit_price
-       FROM new_cart_items ci
-       LEFT JOIN new_products p ON p.legacy_product_id = ci.product_id
-       WHERE ci.new_cart_id = $1`,
+          ci.product_id,
+          ci.quantity,
+          p.name  AS product_name,
+          p.price AS unit_price
+          FROM new_cart_items ci
+          INNER JOIN new_products p ON p.legacy_product_id = ci.product_id
+          WHERE ci.new_cart_id = $1`,
         [cart.id],
       );
-
+      const cartCount = await client.query<{ count: string }>(
+        `SELECT COUNT(*) FROM new_cart_items WHERE new_cart_id = $1`,
+        [cart.id],
+      );
       const items = itemsResult.rows;
 
-      if (items.length === 0) {
+      if (Number(cartCount.rows[0].count) === 0) {
         throw new BadRequestException('Your cart is empty');
       }
 
+      if (items.length !== Number(cartCount.rows[0].count)) {
+        throw new ConflictException(
+          'Some items in your cart are no longer available',
+        );
+      }
       // 3. Calculate subtotal
       const preSubtotal = items.reduce(
         (total, item) => total + Number(item.unit_price) * item.quantity,
         0,
       );
 
-      const subtotal = preSubtotal * 1400;
+      const subtotal = preSubtotal * USD_TO_NGN;
 
       // 4. Calculate total
       const deliveryFee = Number(dto.delivery_Fee);
       const totalAmount = subtotal + deliveryFee;
+
+      console.log('this is create order:', totalAmount);
 
       // 6. Insert order
       // 5. Insert order (with user_id, status and RETURNING)
@@ -272,7 +282,7 @@ export class PaymentService {
 
       return { message: 'Order created successfully', order };
     } catch (error) {
-      await client.query('ROLLBACK');
+      await client.query('ROLLBACK').catch(() => undefined);
       throw error;
     } finally {
       client.release();
@@ -293,19 +303,19 @@ export class PaymentService {
       // 2. Find and lock the customer's pending, unpaid order
       const orderResult = await client.query<orderItems>(
         `
-      SELECT
-        id,
-        order_number,
-        customer_name,
-        customer_email,
-        total_amount
-      FROM new_order
-      WHERE user_id = $1
-        AND status = 'pending'
-        AND payment_status = 'unpaid'
-      ORDER BY created_at DESC
-      LIMIT 1
-      FOR UPDATE
+          SELECT
+            id,
+            order_number,
+            customer_name,
+            customer_email,
+            total_amount
+          FROM new_order
+          WHERE user_id = $1
+            AND status = 'pending'
+            AND payment_status = 'unpaid'
+          ORDER BY created_at DESC
+          LIMIT 1
+          FOR UPDATE
       `,
         [userId],
       );
@@ -345,29 +355,32 @@ export class PaymentService {
         [order.order_number],
       );
 
+      let existing: PaymentItems | undefined = paymentResult.rows[0];
+      // The order total changed since this attempt was created: retire the old one
+      if (existing && Number(existing.amount) !== amountInNaira) {
+        await client.query(
+          `UPDATE new_payments SET status = 'failed', updated_at = NOW() WHERE id = $1`,
+          [existing.id],
+        );
+        existing = undefined;
+      }
+
       let payment: PaymentItems;
       let isNewPayment = false;
 
-      if (paymentResult.rows.length > 0) {
-        // An active payment already exists
-        payment = paymentResult.rows[0];
+      if (existing) {
+        payment = existing;
       } else {
-        // 5. Create a new payment attempt
         const reference = `AMG-${randomUUID()}`;
 
         const insertResult = await client.query<PaymentItems>(
           `
-        INSERT INTO new_payments (
-          order_number,
-          payment_reference,
-          payment_gateway,
-          amount,
-          currency,
-          status
-        )
-        VALUES ($1, $2, 'paystack', $3, 'NGN', 'initializing')
-        RETURNING *
-        `,
+          INSERT INTO new_payments (
+            order_number, payment_reference, payment_gateway, amount, currency, status
+          )
+          VALUES ($1, $2, 'paystack', $3, 'NGN', 'initializing')
+          RETURNING *
+    `,
           [order.order_number, reference, amountInNaira],
         );
 
@@ -381,7 +394,6 @@ export class PaymentService {
         isNewPayment = true;
       }
 
-      // 6. Save database changes before contacting Paystack
       await client.query('COMMIT');
       transactionStarted = false;
 
@@ -557,8 +569,8 @@ export class PaymentService {
               no.customer_phone,
               no.total_amount,
               no.delivery_address,
-              no.delivery_location_id,
-              no.delivery_type
+              no.delivery_location_id AS delivery_location,
+              no.delivery_type AS delivery_method
 
           FROM new_payments np
           JOIN new_order no
@@ -577,6 +589,15 @@ export class PaymentService {
 
       const payment = paymentResult.rows[0];
 
+      // 2. If already successful, don't process it again.
+      if (payment.status === 'success') {
+        return {
+          status: 'success',
+          message: 'Payment already verified',
+          reference,
+        };
+      }
+
       const itemsResult = await client.query<OrderItem>(
         `
           SELECT
@@ -589,15 +610,6 @@ export class PaymentService {
   `,
         [payment.order_id],
       );
-
-      // 2. If already successful, don't process it again.
-      if (payment.status === 'success') {
-        return {
-          status: 'success',
-          message: 'Payment already verified',
-          reference,
-        };
-      }
 
       // 3. Verify directly with Paystack.
       const response = await fetch(
@@ -623,19 +635,25 @@ export class PaymentService {
       const transaction = result.data;
 
       if (transaction.status === 'success') {
-        await this.markPaymentSuccessful(client, payment, transaction);
+        const firstTime = await this.markPaymentSuccessful(
+          client,
+          payment,
+          transaction,
+        );
         //send email to customer
-        try {
-          await this.emailService.orderConfirmationEmail(
-            payment.customer_email,
-            payment.customer_name,
-            payment.order_number,
-            Number(payment.total_amount),
-            reference,
-            `${process.env.FRONTEND_URL}/account/orders/${payment.order_number}`,
-          );
-        } catch (error) {
-          console.error('Order confirmation email failed:', error);
+        if (firstTime) {
+          try {
+            await this.emailService.orderConfirmationEmail(
+              payment.customer_email,
+              payment.customer_name,
+              payment.order_number,
+              Number(payment.total_amount),
+              reference,
+              `${process.env.FRONTEND_URL}/account/orders/${payment.order_number}`,
+            );
+          } catch (error) {
+            console.error('Order confirmation email failed:', error);
+          }
         }
 
         try {
@@ -732,7 +750,7 @@ export class PaymentService {
     client: PoolClient,
     payment: PaymentItems,
     transaction: PaystackTransaction,
-  ) {
+  ): Promise<boolean> {
     const expectedAmount = Math.round(Number(payment.amount) * 100);
 
     if (
@@ -741,6 +759,11 @@ export class PaymentService {
       transaction.currency !== 'NGN' ||
       transaction.status !== 'success'
     ) {
+      console.error('PAYMENT MISMATCH - needs manual review', {
+        reference: payment.payment_reference,
+        expectedAmount,
+        paystackAmount: transaction.amount,
+      });
       throw new ConflictException(
         'Payment verification details do not match the order',
       );
@@ -749,46 +772,44 @@ export class PaymentService {
     await client.query('BEGIN');
 
     try {
-      await client.query(
-        `
-        UPDATE new_payments
-        SET
-          status = 'success',
-          gateway_response = $1::jsonb,
-          updated_at = NOW()
-        WHERE id = $2
-        `,
+      const updated = await client.query(
+        `UPDATE new_payments
+          SET status = 'success', gateway_response = $1::jsonb, updated_at = NOW()
+          WHERE id = $2 AND status <> 'success'
+          RETURNING id`,
         [JSON.stringify(transaction), payment.id],
       );
 
+      if (updated.rowCount === 0) {
+        await client.query('ROLLBACK');
+        return false;
+      }
+
       await client.query(
-        `
-        UPDATE new_order
-        SET
-          payment_status = 'paid',
-          updated_at = NOW()
-        WHERE order_number = $1
-        `,
+        `UPDATE new_order
+        SET payment_status = 'paid', status = 'completed', updated_at= NOW(),completed_at = NOW()
+        WHERE order_number = $1`,
         [payment.order_number],
       );
 
       await client.query(
         `
-      UPDATE new_cart
-      SET
-        cart_status = 'converted',
-        updated_at = NOW()
-      WHERE user_id = (
-       SELECT user_id::uuid
-        FROM new_order
-        WHERE order_number = $1
-      )
-      AND cart_status = 'active'
-      `,
+          UPDATE new_cart
+          SET
+            cart_status = 'converted',
+            updated_at = NOW()
+          WHERE user_id = (
+          SELECT user_id::uuid
+            FROM new_order
+            WHERE order_number = $1
+          )
+          AND cart_status = 'active'
+          `,
         [payment.order_number],
       );
 
       await client.query('COMMIT');
+      return true;
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;

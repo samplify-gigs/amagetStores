@@ -98,7 +98,12 @@ export default function CheckoutPage() {
       quantity: Number(item.quantity),
     })),
   });
-  console.log("checkout details:", details);
+
+  const items = cart;
+  const totalQuantity = items.reduce(
+    (sum, i) => sum + Number(i.quantity ?? 0),
+    0,
+  );
 
   useEffect(() => {
     if (cartLoading || !hasItems) return;
@@ -307,8 +312,7 @@ export default function CheckoutPage() {
               <h2 className="text-lg font-semibold text-foreground">
                 Checkout{" "}
                 <span className="font-normal text-foreground/45">
-                  {cartDetails.productData.length}{" "}
-                  {cartDetails.productData.length === 1 ? "item" : "items"}
+                  ( {totalQuantity} {totalQuantity === 1 ? "item" : "items"} )
                 </span>
               </h2>
             </div>
@@ -340,8 +344,7 @@ export default function CheckoutPage() {
             <h2 className="mt-4 text-2xl font-semibold text-foreground">
               Checkout{" "}
               <span className="font-normal text-foreground/45">
-                {cartDetails.productData.length}{" "}
-                {cartDetails.productData.length === 1 ? "item" : "items"}
+                ( {totalQuantity} {totalQuantity === 1 ? "item" : "items"} )
               </span>
             </h2>
 

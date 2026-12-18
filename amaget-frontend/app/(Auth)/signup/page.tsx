@@ -26,8 +26,10 @@ export default function SignUpPage() {
     const found: Record<string, string> = {};
     if (!firstname.trim()) found.firstName = "Enter your first name.";
     if (!lastname.trim()) found.lastName = "Enter your last name.";
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) found.email = "Enter a valid email address.";
-    if (password.length < 8) found.password = "Password must be at least 8 characters.";
+    if (!/^\S+@\S+\.\S+$/.test(email.trim()))
+      found.email = "Enter a valid email address.";
+    if (password.length < 8)
+      found.password = "Password must be at least 8 characters.";
     return found;
   }
 
@@ -66,7 +68,9 @@ export default function SignUpPage() {
     } catch (error) {
       if (error instanceof TypeError) {
         // fetch itself failed: server is down or there is no connection
-        setFormError("Can’t reach the server. Check your connection and try again.");
+        setFormError(
+          "Can’t reach the server. Check your connection and try again.",
+        );
       } else if (error instanceof Error) {
         setFormError(error.message);
       } else {
@@ -130,9 +134,7 @@ export default function SignUpPage() {
       </form>
 
       <div className="mt-8">
-       
         <SocialAuth action="Sign up" />
-         
       </div>
 
       <p className="mt-6 text-center text-xs leading-5 text-foreground/60">

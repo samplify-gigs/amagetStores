@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   HttpException,
   Inject,
   Injectable,
@@ -15,11 +16,10 @@ type ProductProps = {
   name: string;
   price: number;
   url: string;
+  in_stock: boolean;
 };
 
-type InsertOrderProps = {
-  id: number;
-};
+const USD_TO_NGN = Number(process.env.USD_TO_NGN ?? 1400);
 
 @Injectable()
 export class CheckoutService {
@@ -57,7 +57,7 @@ export class CheckoutService {
     })
       .format(new Date())
       .replace(/\//g, '');
-    const custNumber = Math.floor(1000 * Math.random() * 9000);
+    const custNumber = 1000 + randomInt(9000);
 
     const orderNumber = `${date}-AMGCUS-${custNumber}-${generateOrderNoSuffix()}`;
 
@@ -66,40 +66,52 @@ export class CheckoutService {
       // fetch product details from new_products table for validation
       const getProductDetails = await client.query<ProductProps>(
         `
-              SELECT
-                c.id AS "cartId",
-                ci.product_id,
-                ci.quantity,
-                p.name,
-                p.price,
-                i.url
-                FROM new_cart c
-                JOIN new_cart_items ci
-                ON ci.new_cart_id = c.id
-            JOIN new_products p
-                ON p.legacy_product_id = ci.product_id
-            LEFT JOIN LATERAL (
-                SELECT url
-                FROM new_images
-                WHERE product_id = p.id
-                ORDER BY id ASC
-                LIMIT 1
-            ) i ON TRUE
-            WHERE c.user_id = $1
-            AND c.cart_status = 'active';
-                  
-                  `,
+             SELECT
+          ci.product_id,
+          ci.quantity,
+          p.name,
+          p.price,
+          p.in_stock,
+          i.url
+        FROM new_cart c
+        JOIN new_cart_items ci ON ci.new_cart_id = c.id
+        JOIN new_products p ON p.legacy_product_id = ci.product_id
+        LEFT JOIN LATERAL (
+          SELECT url FROM new_images
+          WHERE product_id = p.id
+          ORDER BY id ASC LIMIT 1
+        ) i ON TRUE
+        WHERE c.user_id = $1
+          AND c.cart_status = 'active'
+        FOR UPDATE OF c 
+                        `,
         [userId],
       );
       if (getProductDetails.rowCount === 0) {
-        throw new InternalServerErrorException('Failed to fetch product items');
+        throw new InternalServerErrorException('Your cart is empty');
       }
 
       const products = getProductDetails.rows;
 
+      const unavailable = products.filter((p) => !p.in_stock);
+      if (unavailable.length > 0) {
+        throw new ConflictException(
+          `Out of stock: ${unavailable.map((p) => p.name).join(', ')}`,
+        );
+      }
+
+      const lines = products.map((p) => ({
+        ...p,
+        unitPrice: Math.round(Number(p.price) * USD_TO_NGN),
+      }));
+      const total = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
+
       //insert into order table
 
-      const insertToOrder = await client.query<InsertOrderProps>(
+      const insertToOrder = await client.query<{
+        id: number;
+        order_number: string;
+      }>(
         `
           INSERT INTO new_order (
             order_number,
@@ -112,9 +124,10 @@ export class CheckoutService {
             city,
             state,
             postal_code,
-            country
+            country,
+            subtotal
           )
-          VALUES ($1, $2, $3, $4, $5,$6,$7,$8,$9,$10, $11)
+          VALUES ($1, $2, $3, $4, $5,$6,$7,$8,$9,$10, $11, $12)
 
           ON CONFLICT (user_id) WHERE status = 'pending'
           DO UPDATE SET
@@ -127,10 +140,11 @@ export class CheckoutService {
             state          = EXCLUDED.state,
             postal_code    = EXCLUDED.postal_code,
             country        = EXCLUDED.country,
+            subtotal = EXCLUDED.subtotal,
             updated_at     = NOW()
 
 
-          RETURNING id
+          RETURNING id,order_number
         `,
         [
           orderNumber,
@@ -144,6 +158,7 @@ export class CheckoutService {
           state,
           postalCode ?? null,
           country,
+          total,
         ],
       );
 
@@ -154,49 +169,31 @@ export class CheckoutService {
         );
       }
 
-      const orderId = insertToOrder.rows[0].id;
-
-      const incomingProductIds = products.map((product) => product.product_id);
+      const { id: orderId, order_number } = insertToOrder.rows[0];
 
       await client.query(
         `
-          DELETE FROM new_order_items
-          WHERE order_id = $1
-          AND NOT (product_id = ANY($2::bigint[]))
-  `,
-        [orderId, incomingProductIds],
+          INSERT INTO new_order_items (order_id, product_id, product_name, quantity, unit_price)
+          SELECT $1, t.product_id, t.name, t.quantity, t.unit_price
+          FROM unnest($2::bigint[], $3::text[], $4::int[], $5::numeric[])
+            AS t(product_id, name, quantity, unit_price)
+          ON CONFLICT (order_id, product_id)
+          DO UPDATE SET
+            product_name = EXCLUDED.product_name,
+            quantity     = EXCLUDED.quantity,
+            unit_price   = EXCLUDED.unit_price
+          `,
+        [
+          orderId,
+          lines.map((l) => l.product_id),
+          lines.map((l) => l.name),
+          lines.map((l) => l.quantity),
+          lines.map((l) => l.unitPrice),
+        ],
       );
 
-      for (const product of products) {
-        await client.query(
-          `
-      INSERT INTO new_order_items (
-        order_id,
-        product_id,
-        product_name,
-        quantity,
-        unit_price
-      )
-      VALUES ($1, $2, $3, $4, $5)
-
-      ON CONFLICT (order_id, product_id)
-      DO UPDATE SET
-        product_name = EXCLUDED.product_name,
-        quantity = EXCLUDED.quantity,
-        unit_price = EXCLUDED.unit_price
-    `,
-          [
-            orderId,
-            product.product_id,
-            product.name,
-            product.quantity,
-            product.price,
-          ],
-        );
-      }
-
       await client.query('COMMIT');
-      return products;
+      return { orderNumber: order_number, total };
     } catch (err) {
       await client.query('ROLLBACK');
       console.error('validating cart error:', err);

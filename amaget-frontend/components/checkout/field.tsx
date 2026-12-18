@@ -1,8 +1,7 @@
 import { IoChevronDown } from "react-icons/io5";
 
 export const inputClass =
-  "w-full rounded-xl border border-border/20 bg-secondary px-3.5 py-2.5 text-sm text-foreground placeholder:text-foreground/35 outline-none transition-colors focus:border-primary";
-
+  "w-full rounded-xl border border-foreground/15 bg-secondary px-3.5 py-2.5 text-sm text-foreground placeholder:text-foreground/35 outline-none transition-colors focus:border-primary";
 export const inputErrorClass = "!border-red-500/60 focus:!border-red-500";
 
 export function Field({
@@ -41,8 +40,6 @@ export function Field({
     </div>
   );
 }
-
-
 
 export function SelectField({
   className = "",

@@ -18,7 +18,7 @@ export class OrderController {
   @UseGuards(JwtAuthGuard)
   getTotalPrice(@Req() req: AuthenticatedRequest) {
     const userSub = req.user!.sub;
-    console.log('user for orders:', userSub);
+    
     return this.getFullDeliveryItems.getOrderDetailesUserid(userSub);
   }
 }
