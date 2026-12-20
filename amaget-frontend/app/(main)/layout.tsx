@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/Navigation/NavBar";
 import "../globals.css";
 import { FooterSec } from "@/components/Footer/footer";
-
+import { Newsletter } from "@/components/Newsletter/newsletter";
 
 export const metadata: Metadata = {
   title: "amaget stores",
@@ -21,6 +21,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       >
         {children}
       </main>
+      <Newsletter />
 
       <FooterSec />
     </main>

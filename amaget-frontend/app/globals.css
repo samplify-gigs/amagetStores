@@ -208,3 +208,85 @@ body {
     -webkit-text-stroke-color: transparent;
   }
 }
+
+/* ---- Order tracking motion ---- */
+@keyframes track-arrive {
+  from {
+    left: var(--from);
+  }
+  to {
+    left: var(--to);
+  }
+}
+@keyframes track-road {
+  to {
+    background-position-x: -28px;
+  }
+}
+@keyframes track-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes track-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes track-fill {
+  from {
+    width: 0;
+  }
+}
+
+.track-vehicle {
+  left: var(--to);
+  animation: track-arrive 1.8s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.track-road {
+  background-image: repeating-linear-gradient(
+    90deg,
+    currentColor 0 14px,
+    transparent 14px 28px
+  );
+}
+.track-road-move {
+  animation: track-road 0.7s linear infinite;
+}
+.track-bob {
+  animation: track-bob 1.2s ease-in-out infinite;
+}
+.track-shake {
+  animation: track-shake 0.6s ease-in-out 1.8s 1 both;
+}
+.track-fill {
+  width: var(--w);
+  animation: track-fill 1s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track-vehicle,
+  .track-road-move,
+  .track-bob,
+  .track-shake,
+  .track-fill {
+    animation: none;
+  }
+}
