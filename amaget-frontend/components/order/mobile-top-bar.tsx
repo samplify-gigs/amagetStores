@@ -1,19 +1,17 @@
-import { PriceFormatter } from "@/Helper-functions/price";
 import { IoLockClosedOutline } from "react-icons/io5";
 
 export function MobileTotalBar({
-  subtotal,
   deliveryFee,
   total,
   disabled,
   onContinue,
 }: {
-  subtotal: number;
   deliveryFee: number;
   total: number;
   disabled: boolean;
   onContinue: () => void;
 }) {
+  console.log("total here:", total);
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/15 bg-secondary px-4 py-3">
       <div className="mx-auto flex max-w-[420px] items-center gap-3">

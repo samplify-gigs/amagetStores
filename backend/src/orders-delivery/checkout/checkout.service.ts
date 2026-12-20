@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   HttpException,
   Inject,
@@ -88,7 +89,7 @@ export class CheckoutService {
         [userId],
       );
       if (getProductDetails.rowCount === 0) {
-        throw new InternalServerErrorException('Your cart is empty');
+        throw new BadRequestException('Your cart is empty');
       }
 
       const products = getProductDetails.rows;
@@ -113,39 +114,39 @@ export class CheckoutService {
         order_number: string;
       }>(
         `
-          INSERT INTO new_order (
-            order_number,
-            user_id,
-            customer_name,
-            customer_email,
-            customer_phone, 
-            address_line1,
-            address_line2,
-            city,
-            state,
-            postal_code,
-            country,
-            subtotal
-          )
-          VALUES ($1, $2, $3, $4, $5,$6,$7,$8,$9,$10, $11, $12)
+              INSERT INTO new_order (
+                order_number,
+                user_id,
+                customer_name,
+                customer_email,
+                customer_phone, 
+                address_line1,
+                address_line2,
+                city,
+                state,
+                postal_code,
+                country,
+                subtotal
+              )
+              VALUES ($1, $2, $3, $4, $5,$6,$7,$8,$9,$10, $11, $12)
 
-          ON CONFLICT (user_id) WHERE status = 'pending'
-          DO UPDATE SET
-            customer_name = EXCLUDED.customer_name,
-            customer_email = EXCLUDED.customer_email,
-            customer_phone = EXCLUDED.customer_phone,
-            address_line1  = EXCLUDED.address_line1,
-            address_line2  = EXCLUDED.address_line2,
-            city           = EXCLUDED.city,
-            state          = EXCLUDED.state,
-            postal_code    = EXCLUDED.postal_code,
-            country        = EXCLUDED.country,
-            subtotal = EXCLUDED.subtotal,
-            updated_at     = NOW()
+              ON CONFLICT (user_id) WHERE status = 'pending'
+              DO UPDATE SET
+                customer_name = EXCLUDED.customer_name,
+                customer_email = EXCLUDED.customer_email,
+                customer_phone = EXCLUDED.customer_phone,
+                address_line1  = EXCLUDED.address_line1,
+                address_line2  = EXCLUDED.address_line2,
+                city           = EXCLUDED.city,
+                state          = EXCLUDED.state,
+                postal_code    = EXCLUDED.postal_code,
+                country        = EXCLUDED.country,
+                subtotal = EXCLUDED.subtotal,
+                updated_at     = NOW()
 
 
-          RETURNING id,order_number
-        `,
+              RETURNING id,order_number
+            `,
         [
           orderNumber,
           userId,
@@ -172,6 +173,12 @@ export class CheckoutService {
       const { id: orderId, order_number } = insertToOrder.rows[0];
 
       await client.query(
+        `DELETE FROM new_order_items
+          WHERE order_id = $1 AND NOT (product_id = ANY($2::bigint[]))`,
+        [orderId, lines.map((l) => l.product_id)],
+      );
+
+      await client.query(
         `
           INSERT INTO new_order_items (order_id, product_id, product_name, quantity, unit_price)
           SELECT $1, t.product_id, t.name, t.quantity, t.unit_price
@@ -192,11 +199,50 @@ export class CheckoutService {
         ],
       );
 
+      await client.query(
+        `
+            INSERT INTO new_deliveries (
+              order_number,
+              customer_name,
+              phone_number,
+              address_line1,
+              address_line2,
+              city,
+              state,
+              postal_code,
+              country
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            ON CONFLICT (order_number)
+            DO UPDATE SET
+              customer_name = EXCLUDED.customer_name,
+              phone_number  = EXCLUDED.phone_number,
+              address_line1 = EXCLUDED.address_line1,
+              address_line2 = EXCLUDED.address_line2,
+              city          = EXCLUDED.city,
+              state         = EXCLUDED.state,
+              postal_code   = EXCLUDED.postal_code,
+              country       = EXCLUDED.country,
+              updated_at    = NOW()
+            `,
+        [
+          order_number,
+          name,
+          phoneNo,
+          addressLine1,
+          addressLine2 ?? null,
+          city,
+          state,
+          postalCode ?? null,
+          country,
+        ],
+      );
+
       await client.query('COMMIT');
       return { orderNumber: order_number, total };
     } catch (err) {
-      await client.query('ROLLBACK');
-      console.error('validating cart error:', err);
+      await client.query('ROLLBACK').catch(() => undefined);
+      console.error('checkout error:', err);
       if (err instanceof HttpException) throw err;
       throw new InternalServerErrorException('failed to validate order');
     } finally {

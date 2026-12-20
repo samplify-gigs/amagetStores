@@ -109,8 +109,10 @@ export default function CheckoutPage() {
     if (cartLoading || !hasItems) return;
     const controller = new AbortController();
     let timedOut = false;
+    let redirected = false;
     const timeout = setTimeout(() => {
       timedOut = true;
+
       controller.abort();
     }, 15000);
     async function getCart() {
@@ -124,14 +126,16 @@ export default function CheckoutPage() {
         });
 
         if (res.status === 401) {
+          redirected = true;
           router.push("/login");
+          return;
         }
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
 
         const data = await res.json();
-        setLoading(false);
+
         setCartDetails({
           totalItemPrice: data.totalItemPrice ?? 0,
           productData: (data.productData ?? []).filter(Boolean),
@@ -146,7 +150,9 @@ export default function CheckoutPage() {
             : "We couldn't load your checkout.",
         );
       } finally {
-        if (!controller.signal.aborted || timedOut) setLoading(false);
+        if (!redirected && (!controller.signal.aborted || timedOut)) {
+          setLoading(false);
+        }
       }
     }
 

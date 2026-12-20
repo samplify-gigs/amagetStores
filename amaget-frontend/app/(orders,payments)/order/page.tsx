@@ -35,6 +35,14 @@ interface Area {
   delivery_options: DeliveryOptionProps[];
 }
 
+type OrderItem = {
+  productId: string | number;
+  name: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+};
+
 type DeliveryMeta =
   | (typeof fastDeliveryOptions)[number]
   | (typeof standardDeliveryOptions)[number];
@@ -52,6 +60,7 @@ export default function DeliveryPaymentPage() {
   const [totalPrice, setTotalPrice] = useState(0);
   const [locationItems, setLocation] = useState<LocationRow[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [items, setItems] = useState<OrderItem[]>([]);
 
   const [stateId, setStateId] = useState<string | null>(null);
   const [locationId, setLocationId] = useState<string | null>(null);
@@ -87,12 +96,13 @@ export default function DeliveryPaymentPage() {
 
         const base = await baseRes.json();
         const fees: Area[] = await feesRes.json();
-        const price = await fetchPrice.json();
-        console.log("pirce is :", price);
+        const itemsData = await fetchPrice.json();
+        console.log("pirce is :", itemsData);
 
         setState(base.state);
         setLocation(base.location);
-        setTotalPrice(price);
+        setTotalPrice(itemsData.subtotal);
+        setItems(itemsData.items);
         setAreas(fees);
         setStatus("success");
       } catch (err) {
@@ -124,13 +134,9 @@ export default function DeliveryPaymentPage() {
     deliveryOptions.find((d) => d.id === deliveryOption) ?? null;
   const needsPayment = selectedDelivery ? selectedDelivery.id !== "pod" : false;
 
-  const subtotal = useMemo(
-    () => mockOrderItems.reduce((sum, i) => sum + i.price * i.quantity, 0),
-    [],
-  );
   const deliveryFee = selectedDelivery?.fee ?? 0;
-  const priceInNaira = Math.round(totalPrice * 1400);
-  const total = priceInNaira + deliveryFee;
+
+  const total = totalPrice + deliveryFee;
 
   const canContinue =
     !!selectedLocation &&
@@ -307,7 +313,6 @@ export default function DeliveryPaymentPage() {
         )}
 
         <MobileTotalBar
-          subtotal={subtotal}
           deliveryFee={deliveryFee}
           total={total}
           disabled={!canContinue}
@@ -386,9 +391,9 @@ export default function DeliveryPaymentPage() {
               </h2>
 
               <div className="mt-4 space-y-2 text-sm">
-                {mockOrderItems.map((item) => (
+                {items.map((item) => (
                   <div
-                    key={item.id}
+                    key={item.productId}
                     className="flex justify-between gap-3 text-foreground/60"
                   >
                     <span className="line-clamp-1">
@@ -398,7 +403,7 @@ export default function DeliveryPaymentPage() {
                       </span>
                     </span>
                     <span className="flex-shrink-0 text-foreground">
-                      ${(item.price * item.quantity).toFixed(2)}
+                      ₦{item.lineTotal}
                     </span>
                   </div>
                 ))}
@@ -407,7 +412,7 @@ export default function DeliveryPaymentPage() {
               <div className="mt-4 space-y-2 border-t border-border/15 pt-4 text-sm">
                 <div className="flex justify-between text-foreground/60">
                   <span>Subtotal</span>
-                  <span>₦{subtotal}</span>
+                  <span>₦{totalPrice.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-foreground/60">
                   <span>Delivery</span>
@@ -419,7 +424,7 @@ export default function DeliveryPaymentPage() {
                 </div>
                 <div className="flex justify-between pt-2 text-base font-semibold text-foreground">
                   <span>Total</span>
-                  <span>₦{PriceFormatter(totalPrice)}</span>
+                  <span>₦{totalPrice}</span>
                 </div>
               </div>
 

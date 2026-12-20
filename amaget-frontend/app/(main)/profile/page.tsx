@@ -85,7 +85,7 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="min-h-screen bg-secondary pb-12 pt-[calc(var(--nav-height,7rem)+1.5rem)]">
+    <main className="min-h-screen bg-secondary pb-12 mt-4">
       <div className="mx-auto max-w-[1280px] lg:px-8">
         {/* Clips the slide on mobile; on lg it becomes the two-column grid */}
         <div className="overflow-hidden lg:grid lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-8 lg:overflow-visible xl:grid-cols-[300px_minmax(0,1fr)]">

@@ -28,6 +28,7 @@ export interface OrderRow {
   subtotal: string; // see note below
   delivery_fee: string;
   total_amount: string;
+  order_number: string;
   delivery_type: string;
   status: OrderStatus;
   created_at: Date;
@@ -277,6 +278,24 @@ export class PaymentService {
       const order = orderResult.rows[0];
       if (!order)
         throw new InternalServerErrorException('Failed to create order');
+
+      await client.query(
+        `
+        UPDATE new_deliveries
+        SET
+          delivery_location = $1,
+          delivery_type     = $2,
+          delivery_fee      = $3,
+          updated_at        = NOW()
+        WHERE order_number = $4
+        `,
+        [
+          dto.delievery_Address,
+          dto.delivery_Label,
+          deliveryFee,
+          order.order_number,
+        ],
+      );
 
       await client.query('COMMIT');
 
@@ -804,6 +823,22 @@ export class PaymentService {
             WHERE order_number = $1
           )
           AND cart_status = 'active'
+          `,
+        [payment.order_number],
+      );
+
+      await client.query(
+        `
+         UPDATE new_order_items oi
+           SET
+          item_status = 'completed',
+          completed_at = NOW()
+            FROM new_order o
+            JOIN new_payments p
+          ON p.order_number = o.order_number
+          WHERE
+              p.id = $1
+          ND oi.order_id = o.id;
           `,
         [payment.order_number],
       );

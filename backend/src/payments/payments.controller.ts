@@ -3,9 +3,7 @@ import {
   Controller,
   Get,
   Headers,
-  HttpCode,
   Post,
-  RawBodyRequest,
   Req,
   UseGuards,
   ValidationPipe,
@@ -59,6 +57,4 @@ export class PaymentController {
 
     return this.paymentService.displayOrderDetails(userId, reference);
   }
-
-  
 }
