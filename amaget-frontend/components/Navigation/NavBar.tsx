@@ -17,6 +17,7 @@ import { SearchDropDown } from "./searchDropdown";
 import { useCart } from "@/components-utils/cart/items-to-cart";
 import { IoLogOutOutline } from "react-icons/io5";
 import { useAuth } from "@/components/Auth/context/AuthContext";
+import { useRouter } from "next/navigation";
 
 type Products = {
   legacy_product_id: number | string;
@@ -109,6 +110,7 @@ export function Navbar() {
     "idle" | "loading" | "success" | "error"
   >("idle");
   const [searchData, setSearchData] = useState<Products[]>([]);
+  const router = useRouter();
   const navRef = useRef<HTMLElement>(null);
   const debouncedValue = useDebounce(searchInput, 500);
   const { cart, loading } = useCart();
@@ -124,6 +126,17 @@ export function Navbar() {
   const handlesearch = (value: string) => {
     setSearchInput(value);
   };
+
+  function handleSearchSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const q = searchInput.trim();
+    if (!q) return;
+
+    router.push(`/search?q=${encodeURIComponent(q)}`);
+    closeSearch(); // hides the dropdown
+    (document.activeElement as HTMLElement | null)?.blur();
+  }
+
   useEffect(() => {
     const el = navRef.current;
     if (!el) return;
@@ -174,7 +187,6 @@ export function Navbar() {
         }
 
         setSearchData(data);
-        console.log("search data results", data);
         setSearchStatus("success");
       } catch (err) {
         if ((err as any).name === "AbortError") return;
@@ -217,66 +229,76 @@ export function Navbar() {
       </div>
       <div className="bg-primary w-full shadow-xs md:p-3">
         {/** mobile layout */}
-        <div className=" flex justify-between items-center px-4 pt-3 pb-2 sm:hidden md:hidden lg:hidden">
-          {/** top left side for mobile */}
-          <div className="flex items-center gap-1 justify-center">
-            <NavHamburger open={open} setOpenAction={setOpenAction} />
-            <AmagetLogo />
+        <form
+          role="search"
+          onSubmit={handleSearchSubmit}
+          className="relative flex items-center"
+        >
+          <div className=" flex justify-between items-center px-4 pt-3 pb-2 sm:hidden md:hidden lg:hidden">
+            {/** top left side for mobile */}
+            <div className="flex items-center gap-1 justify-center">
+              <NavHamburger open={open} setOpenAction={setOpenAction} />
+              <AmagetLogo />
+            </div>
+
+            {/* top right side for mobile */}
+            <div className="flex items-center gap-2">
+              {/* User */}
+              <Link
+                href="/profile"
+                className="relative flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors"
+              >
+                <ProfileBadge>
+                  <UserIcon className="h-5 w-5 cursor-pointer text-secondary" />
+                </ProfileBadge>
+              </Link>
+
+              <LogoutButton />
+
+              {/* Cart */}
+              <Link
+                href="/cart"
+                className="relative flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors"
+              >
+                <IoCartOutline
+                  size={22}
+                  className="cursor-pointer text-secondary"
+                />
+
+                <span className="absolute top-0 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
+                  {loading ? "" : items.length}
+                </span>
+              </Link>
+            </div>
           </div>
-
-          {/* top right side for mobile */}
-          <div className="flex items-center gap-2">
-            {/* User */}
-            <Link
-              href="/profile"
-              className="relative flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors"
-            >
-              <ProfileBadge>
-                <UserIcon className="h-5 w-5 cursor-pointer text-secondary" />
-              </ProfileBadge>
-            </Link>
-
-            <LogoutButton />
-
-            {/* Cart */}
-            <Link
-              href="/cart"
-              className="relative flex h-10 w-10 items-center justify-center rounded-lg hover:bg-white/15 active:bg-white/25 transition-colors"
-            >
-              <IoCartOutline
-                size={22}
-                className="cursor-pointer text-secondary"
-              />
-
-              <span className="absolute top-0 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">
-                {loading ? "" : items.length}
+          {/** search for mobile */}
+          <div className="px-4 pb-3.5 sm:hidden md:hidden lg:hidden">
+            <div className="relative flex items-center">
+              <span className="absolute left-3.5 text-gray-400 pointer-events-none">
+                <CiSearch size={20} />
               </span>
-            </Link>
-          </div>
-        </div>
-        {/** search for mobile */}
-        <div className="px-4 pb-3.5 sm:hidden md:hidden lg:hidden">
-          <div className="relative flex items-center">
-            <span className="absolute left-3.5 text-gray-400 pointer-events-none">
-              <CiSearch size={20} />
-            </span>
-            <NavSearch
-              value={searchInput}
-              onChange={(value) => handlesearch(value)}
-            />
-            {searchInput.trim() && (
-              <SearchDropDown
-                query={searchInput}
-                products={searchData}
-                status={searchStatus}
-                onSelect={closeSearch}
+              <NavSearch
+                value={searchInput}
+                onChange={(value) => handlesearch(value)}
               />
-            )}
+              {searchInput.trim() && (
+                <SearchDropDown
+                  query={searchInput}
+                  products={searchData}
+                  status={searchStatus}
+                  onSelect={closeSearch}
+                />
+              )}
+            </div>
           </div>
-        </div>
+        </form>
 
         {/** tablet layout */}
-        <div className="hidden sm:max-lg:flex lg:hidden items-center gap-4 px-6 py-3">
+        <form
+          role="search"
+          onSubmit={handleSearchSubmit}
+          className="relative flex items-center flex-1 max-w-2xl mx-auto"
+        >
           <NavHamburger size={21} open={open} setOpenAction={setOpenAction} />
           <AmagetLogo
             width={110}
@@ -323,11 +345,15 @@ export function Navbar() {
             </Link>
             <LogoutButton />
           </div>
-        </div>
+        </form>
 
         {/** Desktop layout */}
 
-        <div className="hidden lg:flex items-center justify-between px-8 py-3 gap-6 ">
+        <form
+          role="search"
+          onSubmit={handleSearchSubmit}
+          className="relative flex items-center w-full max-w-3xl shadow-sm shadow-[#e0004c]"
+        >
           {/* left side for desktop */}
           <div className="flex items-center gap-4 flex-shrink-0">
             <AmagetLogo
@@ -351,15 +377,13 @@ export function Navbar() {
               shadow-inner transition-all border-3 border-white"
             />
 
-            <div
-              className="absolute right-0 top-0 bottom-0
-              bg-primary scale-97
-              px-5 py-2.5 rounded-xl
-              transition-all duration-150
-              flex items-center justify-center cursor-pointer text-secondary font-semibold"
+            <button
+              type="submit"
+              aria-label="Search"
+              className="absolute right-0 top-0 bottom-0 bg-primary scale-97 px-5 py-2.5 rounded-xl transition-all duration-150 flex items-center justify-center cursor-pointer text-secondary font-semibold hover:brightness-95 active:scale-95"
             >
               Search
-            </div>
+            </button>
 
             {searchInput.trim() && (
               <SearchDropDown
@@ -394,7 +418,7 @@ export function Navbar() {
 
             <LogoutButton showLabel />
           </div>
-        </div>
+        </form>
       </div>
 
       {open && (

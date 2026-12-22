@@ -87,6 +87,13 @@ export function SearchDropDown({
           </li>
         ))}
       </ul>
+      <Link
+        href={`/search?q=${encodeURIComponent(query.trim())}`}
+        onClick={onSelect}
+        className="block border-t border-zinc-100 bg-zinc-50 px-4 py-3 text-center text-sm font-semibold text-primary transition-colors hover:bg-zinc-100"
+      >
+        See all results for &ldquo;{query.trim()}&rdquo;
+      </Link>
     </div>
   );
 }

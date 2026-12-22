@@ -17,6 +17,7 @@ import { ChevronRight } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { CategPagination } from "@/components-utils/Paginatiom/Categ-Pagination";
 import NotFound from "@/app/not-found";
+import { CategorySidebar } from "@/components-utils/category-card/category-sidebar";
 
 type CategProdProps = {
   id: string;
@@ -110,96 +111,58 @@ export default function CategoryPage() {
       {/* ============ BODY ============ */}
       <div className="max-w-[1400px] mx-auto px-4 lg:px-6 py-4 lg:py-6 flex gap-6">
         {/* ---- Desktop sidebar ---- */}
-        <aside className="hidden lg:block w-[220px] xl:w-[260px] shrink-0 bg-secondary p-2 rounded-xl">
-          <div className="sticky top-6 space-y-5">
-            <div>
-              <h2 className="text-[12px] font-bold ml-2 text-gray-400 uppercase tracking-wide mb-2">
-                Categories
+        <CategorySidebar>
+          {/* Filters for lg */}
+
+          <div className="border-t border-gray-100 pt-1">
+            <div className="flex items-center justify-between mb-1">
+              <h2 className="text-[12px] font-bold text-gray-400 uppercase tracking-wide">
+                Filters
               </h2>
-              <ul className="space-y-1">
-                {CategoriesForSidebar.map((c) => (
-                  <li key={c.label}>
-                    <Link
-                      href={c.href}
-                      className="flex items-center justify-between text-[13px] py-1.5 px-2 rounded-l font-semibold text-gray-400 hover:bg-gray-50"
-                    >
-                      {c.label}
-                      <ChevronRight size={12} className="text-gray-300" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {activeFilterCount > 0 && (
+                <button
+                  className="text-[11px] font-medium"
+                  style={{ color: BRAND }}
+                >
+                  Reset
+                </button>
+              )}
             </div>
-            {/* Trending */}
-
-            <div>
-              <h2 className="text-[12px] font-bold text-gray-400 uppercase tracking-wide mb-2">
-                Trending
-              </h2>
-              <div className="flex flex-wrap gap-1.5">
-                {TRENDING.map((t) => (
-                  <span
-                    key={t}
-                    className="text-[11px] text-gray-600 bg-gray-50 border border-gray-100 rounded-full px-2.5 py-1"
-                  >
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Filters for lg */}
-
-            <div className="border-t border-gray-100 pt-1">
-              <div className="flex items-center justify-between mb-1">
-                <h2 className="text-[12px] font-bold text-gray-400 uppercase tracking-wide">
-                  Filters
-                </h2>
-                {activeFilterCount > 0 && (
-                  <button
-                    className="text-[11px] font-medium"
-                    style={{ color: BRAND }}
-                  >
-                    Reset
-                  </button>
-                )}
-              </div>
-              {/**
+            {/**
                * 
                *  {Object.entries(FILTERS).map(([group, options]) => (
                 <FilterGroup key={group} title={group} options={options} />
               ))}
                */}
-            </div>
           </div>
-        </aside>
+        </CategorySidebar>
+      </div>
 
-        {/* ---- Main content ---- */}
-        <main className="flex-1 w-full">
-          {loading ? (
-            <>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <ProductSkeleton key={i} />
-                ))}
-              </div>
-            </>
-          ) : categProducts?.length === 0 ? (
-            <p>empty items</p>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 lg:gap-3 xl:gap-4">
-              {categProducts?.map((p) => (
-                <ProductCard key={p.id} p={p} category={cleanCategory} />
+      {/* ---- Main content ---- */}
+      <main className="flex-1 w-full">
+        {loading ? (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <ProductSkeleton key={i} />
               ))}
             </div>
-          )}
+          </>
+        ) : categProducts?.length === 0 ? (
+          <p>empty items</p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 lg:gap-3 xl:gap-4">
+            {categProducts?.map((p) => (
+              <ProductCard key={p.id} p={p} category={cleanCategory} />
+            ))}
+          </div>
+        )}
 
-          {/* Pagination  */}
-          {categProducts && categProducts.length > 0 && (
-            <CategPagination currentPage={currentPage} totalPage={totalPage} />
-          )}
-        </main>
-      </div>
+        {/* Pagination  */}
+        {categProducts && categProducts.length > 0 && (
+          <CategPagination currentPage={currentPage} totalPage={totalPage} />
+        )}
+      </main>
     </div>
   );
 }

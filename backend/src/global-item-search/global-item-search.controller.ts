@@ -10,6 +10,6 @@ export class GlobalItemSearchController {
 
   @Post('search-products')
   getSearch(@Body(new ValidationPipe()) body: SearchItemsDto) {
-    return this.globalsearchItemsService.searchDb(body);
+    return this.globalsearchItemsService.searchResults(body);
   }
 }
