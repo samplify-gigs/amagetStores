@@ -26,9 +26,15 @@ interface HomepageData {
   upgrade: CarouselItems[];
   status: FetchStatus;
   onRetry: () => void;
+  title?: string;
 }
 
-export default function UpgradePc({ upgrade, status, onRetry }: HomepageData) {
+export default function UpgradePc({
+  upgrade,
+  status,
+  onRetry,
+  title = "Upgrade your pc",
+}: HomepageData) {
   const skeletonCount = 8;
   const showSkeleton = status === "loading" || status === "error";
 
@@ -38,7 +44,7 @@ export default function UpgradePc({ upgrade, status, onRetry }: HomepageData) {
       <div className="flex items-center px-4 py-2.5 mb-4 bg-primary">
         <div className="flex items-center gap-2">
           <h2 className="ml-1 text-[15px] text-white sm:text-[17px] font-extrabold text-gray-900 tracking-tight">
-            Upgrade your pc
+            {title}
           </h2>
         </div>
       </div>

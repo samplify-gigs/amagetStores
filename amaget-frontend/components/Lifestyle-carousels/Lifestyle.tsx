@@ -12,7 +12,7 @@ interface CarouselItems {
   price: string;
   url: string;
   categ_name: string;
-  slug:string
+  slug: string;
 }
 
 type FetchStatus = "loading" | "error" | "success";
@@ -21,9 +21,15 @@ interface HomepageData {
   lifestyle: CarouselItems[];
   status: FetchStatus;
   onRetry: () => void;
+  title?: string;
 }
 
-export function Lifestyle({ lifestyle, status, onRetry }: HomepageData) {
+export function Lifestyle({
+  lifestyle,
+  status,
+  onRetry,
+  title = "Lifestyle gadgets for you",
+}: HomepageData) {
   const showSkeleton = status === "loading" || status === "error";
 
   return (
@@ -32,7 +38,7 @@ export function Lifestyle({ lifestyle, status, onRetry }: HomepageData) {
       <div className="flex items-center bg-primary px-4 py-2.5 mb-0">
         <div className="flex items-center">
           <h2 className="text-[15px] text-white sm:text-[17px] font-extrabold text-gray-900 tracking-tight">
-            Lifestyle gadgets for you
+            {title}
           </h2>
         </div>
       </div>

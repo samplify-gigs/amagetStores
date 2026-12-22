@@ -7,7 +7,7 @@ import {
 import { Cron } from '@nestjs/schedule';
 import { Pool } from 'pg';
 
-type newProductsProps = {
+type NewProduct = {
   id: number;
   name: string;
   price: number;
@@ -15,6 +15,48 @@ type newProductsProps = {
   slug: string;
   category_id: number;
 };
+
+const CATEGORY = {
+  laptops: 2,
+  desktops: 3,
+  lifestyle: 6,
+  tablets: 1,
+  accessories: 6,
+};
+
+const SECTIONS: { section: string; categoryIds: number[] | null }[] = [
+  { section: 'hot-sales', categoryIds: null },
+  { section: 'upgrade-Pc', categoryIds: [CATEGORY.laptops, CATEGORY.desktops] },
+  { section: 'bnpl', categoryIds: null },
+  { section: 'lifestyle', categoryIds: [CATEGORY.lifestyle] },
+  {
+    section: 'students',
+    categoryIds: [CATEGORY.tablets, CATEGORY.laptops, CATEGORY.accessories],
+  },
+  // No gaming products yet, so PCs for now. Swap in the gaming category later.
+  { section: 'gaming', categoryIds: [CATEGORY.laptops, CATEGORY.desktops] },
+  { section: 'office', categoryIds: [CATEGORY.laptops, CATEGORY.desktops] },
+  {
+    section: 'recommendations',
+    categoryIds: [CATEGORY.tablets, CATEGORY.accessories],
+  },
+];
+
+const ANY_PRODUCTS = `
+  select id, name, price, legacy_product_id, category_id, slug
+  from new_products
+  order by random() limit 8`;
+
+const MIXED_PRODUCTS = `
+  select id, name, price, legacy_product_id, category_id, slug
+  from (
+    select id, name, price, legacy_product_id, category_id, slug,
+           row_number() over (partition by category_id order by random()) as rn
+    from new_products
+    where category_id = any($1::bigint[])
+  ) t
+  order by rn, random()
+  limit 8`;
 
 @Injectable()
 export class NodeCronService {
@@ -31,179 +73,103 @@ export class NodeCronService {
     }
   }
 
-  @Cron('*/5 * * * *')
+  @Cron('0 0 * * *')
   async dailyHomeProducts() {
     const client = await this.db.connect();
 
     try {
       this.logger.log('fetching 8 hotsales products for the day');
-      const fetchHotsalesQuery = ` select id , name, price, legacy_product_id, category_id , slug
-      from new_products order by random() limit 8
-      `;
-      const fetchUpgradePc = ` select id , name, price, legacy_product_id, category_id , slug
-      from new_products where category_id = $1 or category_id = $2 order by random() limit 8;
-      `;
 
-      const fetchBNPL = ` select id , name, price, legacy_product_id, category_id , slug
-      from new_products order by random() limit 8
-      `;
+      // 1. Pick products for every section
+      const picked: { section: string; rows: NewProduct[] }[] = [];
+      for (const { section, categoryIds } of SECTIONS) {
+        const { rows } = categoryIds
+          ? await client.query<NewProduct>(MIXED_PRODUCTS, [categoryIds])
+          : await client.query<NewProduct>(ANY_PRODUCTS);
+        picked.push({ section, rows });
+      }
 
-      const fetchLifestyle = ` select id , name, price, legacy_product_id, category_id , slug
-      from new_products where category_id = $1 order by random() limit 8;
-      `;
-
-      const hotSalesRes =
-        await client.query<newProductsProps>(fetchHotsalesQuery);
-      const upgradePcRes = await client.query<newProductsProps>(
-        fetchUpgradePc,
-        [2, 3],
-      );
-      const bnplRes = await client.query<newProductsProps>(fetchBNPL);
-      const lifestyleRes = await client.query<newProductsProps>(
-        fetchLifestyle,
-        [6],
-      );
-
+      // 2. Replace the saved rows in one transaction
       await client.query('BEGIN');
       await client.query('DELETE FROM new_daily_products');
-      const insertQuery =
-        'insert into new_daily_products (id,name,price,legacy_product_id,category_id,slug,slot,section) values($1,$2,$3,$4,$5,$6,$7,$8)';
 
-      const insertItems = async (
-        products: newProductsProps[],
-        section: string,
-      ) => {
-        for (let i = 0; i < products.length; i++) {
-          const eachProduct = products[i];
+      const insertQuery = `insert into new_daily_products
+      (id, name, price, legacy_product_id, category_id, slug, slot, section)
+      values ($1, $2, $3, $4, $5, $6, $7, $8)`;
+
+      for (const { section, rows } of picked) {
+        for (let i = 0; i < rows.length; i++) {
+          const p = rows[i];
           await client.query(insertQuery, [
-            eachProduct.id,
-            eachProduct.name,
-            eachProduct.price,
-            eachProduct.legacy_product_id,
-            eachProduct.category_id,
-            eachProduct.slug,
+            p.id,
+            p.name,
+            p.price,
+            p.legacy_product_id,
+            p.category_id,
+            p.slug,
             i + 1,
             section,
           ]);
         }
-      };
-
-      await insertItems(hotSalesRes.rows, 'hot-sales');
-      await insertItems(upgradePcRes.rows, 'upgrade-Pc');
-      await insertItems(bnplRes.rows, 'bnpl');
-      await insertItems(lifestyleRes.rows, 'lifestyle');
+      }
 
       await client.query('COMMIT');
       this.logger.log('daily products successfully updated');
     } catch (err) {
-      this.logger.error('err fetching is:', err);
-      throw new InternalServerErrorException(
-        'could not fetch hotsales products',
-      );
+      await client.query('ROLLBACK').catch(() => {});
+      this.logger.error('could not refresh daily products', err);
+      throw new InternalServerErrorException('could not fetch daily products');
     } finally {
       client.release();
     }
   }
 
-  async getHotSalesLiveProducts() {
-    try {
-      const query = `select new_daily_products.id,new_daily_products.price,new_daily_products.name,new_daily_products.legacy_product_id,
-    new_daily_products.category_id,new_daily_products.slug,new_categories.slug as categ_name, url from new_daily_products 
-    LEFT JOIN new_categories on new_daily_products.category_id = new_categories.id 
-    left join lateral ( select url from new_images where product_id = new_daily_products.id limit 1) img on true 
-    where new_daily_products.section = $1 limit 8
-    ;`;
-
-      const { rows: result } = await this.db.query<newProductsProps>(query, [
-        'hot-sales',
-      ]);
-
-      return result;
-    } catch (err) {
-      console.error('hot sales err:', err);
-      throw new InternalServerErrorException(
-        'could not fecth hot sales products',
-      );
-    }
-  }
-
-  async getUpgradePcProducts() {
-    try {
-      const query = `select new_daily_products.id,new_daily_products.price,new_daily_products.name,new_daily_products.legacy_product_id,
-    new_daily_products.category_id,new_daily_products.slug,new_categories.slug as categ_name, url from new_daily_products 
-    LEFT JOIN new_categories on new_daily_products.category_id = new_categories.id 
-    left join lateral ( select url from new_images where product_id = new_daily_products.id limit 1) img on true 
-	where new_daily_products.section = $1 limit 8
-	;`;
-
-      const { rows: result } = await this.db.query<newProductsProps>(query, [
-        'upgrade-Pc',
-      ]);
-
-      return result;
-    } catch (err) {
-      console.error('upgradePc err:', err);
-      throw new InternalServerErrorException(
-        'could not fecth upgrade Pc products',
-      );
-    }
-  }
-
-  async getBnplProducts() {
-    try {
-      const query = `select new_daily_products.id,new_daily_products.price,new_daily_products.name,new_daily_products.legacy_product_id,
-    new_daily_products.category_id,new_daily_products.slug,new_categories.slug as categ_name, url from new_daily_products 
-    LEFT JOIN new_categories on new_daily_products.category_id = new_categories.id 
-    left join lateral ( select url from new_images where product_id = new_daily_products.id limit 1) img on true 
-	where new_daily_products.section = $1 limit 8
-	;`;
-
-      const { rows: result } = await this.db.query<newProductsProps>(query, [
-        'bnpl',
-      ]);
-
-      return result;
-    } catch (err) {
-      console.error('bnpl err:', err);
-      throw new InternalServerErrorException('could not fecth bnpl products');
-    }
-  }
-
-  async getLifestyleProducts() {
-    try {
-      const query = `select new_daily_products.id,new_daily_products.price,new_daily_products.name,new_daily_products.legacy_product_id,
-    new_daily_products.category_id,new_daily_products.slug,new_categories.slug as categ_name, url from new_daily_products 
-    LEFT JOIN new_categories on new_daily_products.category_id = new_categories.id 
-    left join lateral ( select url from new_images where product_id = new_daily_products.id limit 1) img on true 
-	where new_daily_products.section = $1 limit 8
-	;`;
-
-      const { rows: result } = await this.db.query<newProductsProps>(query, [
-        'lifestyle',
-      ]);
-
-      return result;
-    } catch (err) {
-      console.error('lifestyle err:', err);
-      throw new InternalServerErrorException(
-        'could not fecth lifestyle products',
-      );
-    }
+  private async getSection(section: string) {
+    const { rows } = await this.db.query<NewProduct>(
+      `select d.id, d.price, d.name, d.legacy_product_id, d.category_id, d.slug,
+            c.slug as categ_name, img.url
+     from new_daily_products d
+     left join new_categories c on d.category_id = c.id
+     left join lateral (
+       select url from new_images where product_id = d.id order by id limit 1
+     ) img on true
+     where d.section = $1
+     order by d.slot
+     limit 8`,
+      [section],
+    );
+    return rows;
   }
 
   async getHomeProducts() {
-    const [hotsales, upgradepc, bnpl, lifestyle] = await Promise.all([
-      this.getHotSalesLiveProducts(),
-      this.getUpgradePcProducts(),
-      this.getBnplProducts(),
-      this.getLifestyleProducts(),
-    ]);
+    try {
+      const { rows } = await this.db.query(
+        `select d.section, d.id, d.price, d.name, d.legacy_product_id,
+              d.category_id, d.slug, c.slug as categ_name, img.url
+       from new_daily_products d
+       left join new_categories c on d.category_id = c.id
+       left join lateral (
+         select url from new_images where product_id = d.id order by id limit 1
+       ) img on true
+       order by d.section, d.slot`,
+      );
 
-    return {
-      hotsales: hotsales,
-      upgradepc: upgradepc,
-      bnpl: bnpl,
-      lifestyle: lifestyle,
-    };
+      const bySection = (name: string) =>
+        rows.filter((r) => r.section === name);
+
+      return {
+        hotsales: bySection('hot-sales'),
+        upgradepc: bySection('upgrade-Pc'),
+        bnpl: bySection('bnpl'),
+        lifestyle: bySection('lifestyle'),
+        students: bySection('students'),
+        gaming: bySection('gaming'),
+        office: bySection('office'),
+        recommendations: bySection('recommendations'),
+      };
+    } catch (err) {
+      console.error('home products err:', err);
+      throw new InternalServerErrorException('could not fetch home products');
+    }
   }
 }

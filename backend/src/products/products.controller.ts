@@ -10,4 +10,9 @@ export class ProductsController {
   fetchProducts(@Body() body: ProductsPagesDto) {
     return this.productsService.fetchProductDetails(body);
   }
+
+  @Post('related')
+  fetchRelatedProducts(@Body() body: ProductsPagesDto) {
+    return this.productsService.fetchRelatedProducts(body);
+  }
 }

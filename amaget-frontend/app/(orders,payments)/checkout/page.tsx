@@ -15,6 +15,7 @@ import {
   sanitizeDetails,
   type FieldErrors,
 } from "@/lib/checkout-validate";
+import { openWhatsApp } from "@/Helper-functions/whatsapp-button";
 
 export type CartItems = {
   id: string;
@@ -164,9 +165,12 @@ export default function CheckoutPage() {
     };
   }, [cartLoading, hasItems, cartBody, urlHome, retryToken, router]);
 
-  const hasVariableProduct = cartDetails.productData.some(
+  const variableItems = cartDetails.productData.filter(
     (item) => item.in_stock === false,
   );
+
+  const hasVariableProduct = variableItems.length > 0;
+
   const handleChange =
     (field: keyof ShippingDetails) => (e: React.ChangeEvent<FieldEl>) => {
       const value = e.target.value;
@@ -233,6 +237,7 @@ export default function CheckoutPage() {
       }
 
       const data = await res.json().catch(() => null);
+      console.log("checkout validate:", data);
 
       if (!res.ok) {
         if (data?.errors && typeof data.errors === "object") {
@@ -257,8 +262,13 @@ export default function CheckoutPage() {
   };
 
   const handleCompleteWithAgent = () => {
-    // TODO: add your next step here, e.g. open WhatsApp / contact an agent,
-    // or navigate to your agent-assist page.
+    const list = variableItems
+      .map((item) => `- ${item.name} (Qty: ${item.quantity})`)
+      .join("\n");
+
+    openWhatsApp(
+      `Hello, I would like to confirm the availability of the following product(s) before completing my order:\n${list}`,
+    );
   };
 
   if (loading || cartLoading) {

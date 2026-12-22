@@ -33,6 +33,7 @@ import {
   NonStockNotice,
   TrustIndicators,
 } from "@/components/EachProductPage/Productassurance";
+import { RelatedProducts } from "@/components/EachProductPage/relatedProducts";
 
 type ProductData = {
   id: number;
@@ -228,7 +229,6 @@ export default function EachProductPage() {
               description={
                 <div className="space-y-4 text-sm leading-relaxed text-gray-500">
                   <p>{products?.[0].description}</p>
-                  
                 </div>
               }
               reviews={
@@ -317,6 +317,11 @@ export default function EachProductPage() {
       </div>
 
       <StickyAddToCart onAddToCart={handleAddToCart} />
+
+      <RelatedProducts
+        key={legacyProductId}
+        legacyProductId={legacyProductId}
+      />
     </main>
   );
 }

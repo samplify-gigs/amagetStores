@@ -1,5 +1,6 @@
 "use client";
 
+import { FaWhatsapp } from "react-icons/fa";
 import {
   IoArrowForward,
   IoCheckmarkDoneOutline,
@@ -85,6 +86,8 @@ export function VariableProductConfirmation({
             onClick={onComplete}
             className="group relative mt-7 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-primary px-8 text-sm font-semibold text-secondary shadow-md shadow-primary/25 transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.98] sm:w-auto"
           >
+            {" "}
+            <FaWhatsapp className="size-5" />
             Click Here to Complete Checkout
             <IoArrowForward className="size-4 transition-transform group-hover:translate-x-1" />
           </button>
