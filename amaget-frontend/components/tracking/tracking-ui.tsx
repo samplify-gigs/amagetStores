@@ -17,10 +17,7 @@ import {
   IoWarning,
 } from "react-icons/io5";
 import { MdDeliveryDining } from "react-icons/md";
-import type {
-  Delivery,
-  DeliveryStatus,
-} from "@/components/Logistics/mock-deliveries";
+import type { Delivery, DeliveryStatus } from "@/db/logistics/mock";
 
 // Only the fields the tracking page needs, taken from the same delivery type
 // as the logistics dashboard. No new status values are introduced.
